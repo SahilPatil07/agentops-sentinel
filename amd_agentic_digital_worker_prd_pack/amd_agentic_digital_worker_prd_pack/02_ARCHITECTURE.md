@@ -2,7 +2,7 @@
 
 ## 1. High-level architecture
 
-The solid nodes below are implemented through Phase 3. Dashed nodes are planned for
+The solid nodes below are implemented through Phase 4. Dashed nodes are planned for
 later phases and are not runtime claims.
 
 ```mermaid
@@ -35,9 +35,9 @@ flowchart TB
     KnowledgeAPI --> VectorStore
     API --> Logs[Allowlisted JSON logs]
 
-    RealProvider[Configured live model provider]:::planned
+    RealProvider[Optional OpenAI structured-output provider]
     Evaluation[Evaluation runner]:::planned
-    Workflow -. later phase .-> RealProvider
+    Workflow -. WORKER_PROVIDER=openai .-> RealProvider
     Trace -. later phase .-> Evaluation
 
     classDef planned fill:#f5f5f5,stroke:#777,stroke-dasharray:5 5,color:#333;

@@ -12,13 +12,14 @@ from agentic_worker.config import Settings
 from agentic_worker.domain.models import (
     DiagnosticQuery,
     IncidentRecord,
+    ModelUsage,
     Observation,
     RunRecord,
     RunStatus,
     ToolName,
     TraceEvent,
 )
-from agentic_worker.llm.base import ReportProvider
+from agentic_worker.llm.base import ProviderResult, ReportProvider, RetryableProviderError
 from agentic_worker.llm.mock_provider import MockProvider
 from agentic_worker.main import create_app
 from agentic_worker.orchestration.graph import InvestigationService
@@ -46,22 +47,23 @@ class FaultyProvider(MockProvider):
         incident: IncidentRecord,
         observations: list[Observation],
         retrieval: RetrievalResult,
-    ) -> str:
+    ) -> ProviderResult:
         self.calls += 1
         if self.fault == "timeout":
             await asyncio.Event().wait()
         if self.fault == "exception":
             raise RuntimeError("private-provider-value")
         if self.fault == "json":
-            return '{"invalid":"private-provider-value"}'
-        raw = json.loads(await super().generate_report(incident, observations, retrieval))
+            return ProviderResult(content='{"invalid":"private-provider-value"}')
+        result = await super().generate_report(incident, observations, retrieval)
+        raw = json.loads(result.content)
         if self.fault == "citation":
             raw["hypotheses"][0]["evidence_refs"] = ["invented-source"]
         if self.fault == "knowledge":
             raw["knowledge_citations"][0]["excerpt"] = "invented document excerpt"
         if self.fault == "executed":
             raw["recommended_actions"][0]["execution_status"] = "executed"
-        return json.dumps(raw)
+        return ProviderResult(content=json.dumps(raw))
 
 
 class FaultyTools(DiagnosticTools):
@@ -96,6 +98,26 @@ class FaultyKnowledge:
             time.sleep(0.1)
             return RetrievalResult()
         raise RuntimeError("private-retrieval-value")
+
+
+class TransientProvider(MockProvider):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def generate_report(
+        self,
+        incident: IncidentRecord,
+        observations: list[Observation],
+        retrieval: RetrievalResult,
+    ) -> ProviderResult:
+        self.calls += 1
+        if self.calls == 1:
+            raise RetryableProviderError("private-transient-value")
+        result = await super().generate_report(incident, observations, retrieval)
+        return ProviderResult(
+            content=result.content,
+            usage=ModelUsage(input_tokens=20, output_tokens=10, total_tokens=30),
+        )
 
 
 def failure_case(
@@ -144,6 +166,33 @@ def test_provider_failure_is_persisted(
     )
     assert run.error_code == expected
     assert provider.calls == (2 if fault in {"timeout", "json", "executed"} else 1)
+
+
+def test_retryable_provider_error_recovers_and_records_usage() -> None:
+    provider = TransientProvider()
+    application = create_app(Settings(_env_file=None))
+    service = cast(InvestigationService, application.state.investigations)
+    service.provider = provider
+    with TestClient(application) as client:
+        incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        trace = client.get(f"/api/v1/runs/{run['run_id']}/trace").json()
+
+    assert run["status"] == "succeeded"
+    assert provider.calls == 2
+    provider_events = [event for event in trace if event["event"].startswith("provider_")]
+    assert [event["event"] for event in provider_events] == [
+        "provider_started",
+        "provider_failed",
+        "provider_started",
+        "provider_completed",
+    ]
+    assert provider_events[1]["error_code"] == "provider_failed"
+    assert provider_events[-1]["usage"] == {
+        "input_tokens": 20,
+        "output_tokens": 10,
+        "total_tokens": 30,
+    }
 
 
 @pytest.mark.parametrize("fault", ["timeout", "exception"])

@@ -16,7 +16,7 @@ from agentic_worker.api.routes_runs import run_routes
 from agentic_worker.api.schemas import ErrorResponse, HealthResponse
 from agentic_worker.config import Settings
 from agentic_worker.domain.errors import ErrorCode, WorkerError
-from agentic_worker.llm.mock_provider import MockProvider
+from agentic_worker.llm.factory import build_provider
 from agentic_worker.observability.logging import configure_logging
 from agentic_worker.orchestration.graph import InvestigationService
 from agentic_worker.persistence.store import Store
@@ -30,7 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store = Store(configuration.database_path)
     knowledge = KnowledgeIndex(configuration.vector_store_path)
     service = InvestigationService(
-        store, configuration, MockProvider(), DiagnosticTools(), knowledge
+        store, configuration, build_provider(configuration), DiagnosticTools(), knowledge
     )
     actions = ActionService(store)
     ready = False

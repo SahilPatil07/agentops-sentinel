@@ -7,16 +7,35 @@ production incident-response service or an enterprise-certified product.
 
 ## Current Status
 
-Phase 3 adds a typed read-only tool registry, bounded timeout retries,
-duplicate-call detection, content-versioned action plans, persisted approval
-decisions, and idempotent simulated remediation. Local document retrieval,
-resolvable citations, incident persistence, the bounded LangGraph workflow, and
-traces remain offline. No paid API or external service is required.
+Phase 4 adds an optional OpenAI structured-output provider behind the existing
+provider interface. The deterministic mock remains the default, so the app and
+all default tests run offline without credentials. Phase 3 controls remain: a
+typed read-only tool registry, bounded retries, duplicate-call detection,
+plan-versioned approvals, and idempotent simulated remediation.
 
 This is a simulation over fixed diagnostics and an eight-document synthetic
 corpus, not a general incident diagnosis system. The hashing retriever is a
-reproducible lexical RAG baseline, not semantic understanding. A live LLM,
-production action execution, evaluation, and a dashboard are not implemented.
+reproducible lexical RAG baseline, not semantic understanding. Production action
+execution, evaluation, and a dashboard are not implemented.
+
+### Optional OpenAI provider
+
+Set these only in your shell or an uncommitted `.env`:
+
+```powershell
+$env:WORKER_PROVIDER = "openai"
+$env:WORKER_OPENAI_API_KEY = "<your key>"
+$env:WORKER_OPENAI_MODEL = "gpt-4.1-mini"
+```
+
+The adapter calls the fixed OpenAI Chat Completions endpoint with the
+`IncidentReport` JSON schema. Its output is still validated by Pydantic and by
+the citation/action-policy checks; invalid output fails the run. The key is a
+`SecretStr` and is never logged or returned. Provider token usage is recorded on
+`provider_completed`/`provider_failed` trace events when returned. Rate limits,
+network errors, and 5xx responses are retried within
+`WORKER_MAX_PROVIDER_ATTEMPTS`; authentication and other 4xx errors are not.
+Cost is not estimated.
 
 The application currently consists of:
 
@@ -45,9 +64,10 @@ placeholder providers or diagnostic tools.
 ## Local Setup
 
 Requirements: Python 3.12+ and internet access for the initial dependency install.
-No GPU, LLM credentials, Docker, or corporate model access is required for Phase 3.
+No GPU, LLM credentials, Docker, or corporate model access is required by default.
 The local verification environment is Windows with Python 3.14.6. CI is configured
-for Python 3.12 and 3.14 on Windows and Linux; hosted CI has not run yet.
+for Python 3.12 and 3.14 on Windows and Linux. Phase 4 local verification:
+88 offline tests passed; the opt-in live provider test was skipped.
 
 Run from the repository root in PowerShell with Python 3.12+ on your PATH.
 An existing project `.venv` can be reused.
@@ -80,6 +100,10 @@ The default settings work without a `.env` file. Optional values are documented 
 | `WORKER_TOOL_TIMEOUT_SECONDS` | `2` | Greater than 0, at most 30 |
 | `WORKER_PROVIDER_TIMEOUT_SECONDS` | `5` | Greater than 0, at most 60 |
 | `WORKER_WORKFLOW_TIMEOUT_SECONDS` | `30` | Graph deadline, greater than 0, at most 120 |
+| `WORKER_PROVIDER` | `mock` | `mock`, `openai` |
+| `WORKER_OPENAI_API_KEY` | unset | Required only when provider is `openai` |
+| `WORKER_OPENAI_MODEL` | `gpt-4.1-mini` | OpenAI model name |
+| `WORKER_MAX_PROVIDER_OUTPUT_TOKENS` | `2048` | Integer from 128 to 16384 |
 | `WORKER_MAX_PROVIDER_ATTEMPTS` | `2` | Integer from 1 to 3 |
 | `WORKER_MAX_TOOL_OUTPUT_BYTES` | `16384` | Integer from 256 to 65536 |
 | `WORKER_MAX_REPORT_BYTES` | `65536` | Integer from 256 to 131072 |
@@ -230,7 +254,7 @@ and malformed outputs stop or bound work:
 - `failed`: provider/report validation, workflow, or interrupted-run failure.
 
 Failed, blocked, and degraded runs retain their trace but do not expose a report.
-Provider timeouts and malformed structured output are retried. Tool timeouts are
+Provider timeouts, retryable provider errors, and malformed structured output are retried. Tool timeouts are
 also retried up to `WORKER_MAX_TOOL_ATTEMPTS`; deterministic tool failures stop
 immediately. Oversized output is
 rejected rather than silently truncated. Detailed error codes appear in the run
@@ -248,8 +272,17 @@ record, and unavailable reports return 409.
 .venv/Scripts/python.exe -m pip_audit -r requirements.lock --no-deps --disable-pip --progress-spinner off
 ```
 
-Tests use in-process HTTP clients and deterministic local inputs, with no LLM or
-external service calls. The dependency audit queries a public advisory service
+Tests use in-process HTTP clients, deterministic local inputs, and mocked
+provider HTTP transports, with no LLM or external service calls. The single live
+provider test is skipped unless explicitly enabled:
+
+```powershell
+$env:WORKER_RUN_LIVE_PROVIDER_TESTS = "1"
+$env:WORKER_OPENAI_API_KEY = "<your key>"
+.venv/Scripts/python.exe -m pytest -m live_provider -q
+```
+
+Live tests may incur provider charges. The dependency audit queries a public advisory service
 and needs internet access; it is separate from the offline test suite. Build
 output is generated under `dist/` and ignored by Git.
 
@@ -314,8 +347,9 @@ Additional scope decisions:
   indexed chunks; knowledge excerpts, hashes, and offsets are resolved before a
   report is accepted. This is reference validation, not general semantic truth
   verification.
-- The runtime provider is a deterministic mock with no external API calls;
-  a real runtime adapter is a separate Phase 4 integration.
+- The default runtime provider is a deterministic mock with no external API
+  calls. The optional OpenAI adapter uses the already-pinned `httpx` client rather
+  than a vendor SDK, and its endpoint is fixed to avoid forwarding keys elsewhere.
 
 ## Limitations And Next Phase
 
@@ -331,9 +365,9 @@ readiness fails, check the database path and permissions and ensure the server
 runs the application lifespan. Do not run multiple workers against the demo
 database. A dependency warning should be investigated rather than suppressed.
 
-Phase 3 provides bounded read-only tools and plan-bound approval for a simulator
-that cannot mutate external state. Later phases integrate a real provider, add
-evaluation, and containerize deployment.
+Phase 4 provides an optional real provider while keeping the mock default. The
+live provider path is verified only by mocked contract tests unless the opt-in
+live test is run. Later phases add evaluation and containerized deployment.
 
 No license has been selected yet. Evaluation metrics will only be published once
 the corresponding features are implemented and verified.

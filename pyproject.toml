@@ -19,6 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+openai = [
+    "httpx>=0.28,<1",
+]
 dev = [
     "build>=1,<2",
     "httpx>=0.28,<1",
@@ -40,6 +43,9 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "live_provider: opt-in tests that call a configured external model provider",
+]
 
 [tool.ruff]
 target-version = "py312"
