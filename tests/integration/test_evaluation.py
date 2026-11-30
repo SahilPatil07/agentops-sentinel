@@ -16,6 +16,6 @@ def test_offline_benchmark_reports_and_redacts(
     payload = raw.read_text(encoding="utf-8")
     results = json.loads(payload)
     assert "TRACE_CANARY_471" not in payload
-    assert results["summary"]["passed"] == len(results["runs"]) == 4
+    assert results["summary"]["passed"] == len(results["runs"]) == 8
     assert results["summary"]["median_ms"] <= results["summary"]["p95_ms"]
     assert raw.name in raw.with_suffix(".md").read_text(encoding="utf-8")

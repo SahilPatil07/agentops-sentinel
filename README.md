@@ -264,7 +264,7 @@ record, and unavailable reports return 409.
 
 From the checkout root, with development dependencies installed and no
 `WORKER_*` environment overrides, run `python -m evals.evaluate`. It runs
-four fixed synthetic cases through the in-process API against temporary stores,
+eight fixed synthetic cases through the in-process API against temporary stores,
 writes timestamped JSON and Markdown under `reports`, and exits nonzero on
 a failed case. Results measure the deterministic mock, not live model quality.
 
