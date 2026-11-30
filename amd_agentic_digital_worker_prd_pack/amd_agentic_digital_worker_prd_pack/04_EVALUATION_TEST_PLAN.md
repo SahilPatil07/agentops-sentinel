@@ -17,6 +17,12 @@ Do not place hidden answer keys in runtime prompts.
 
 ## 3. Required cases
 
+Current executable baseline: `python -m evals.evaluate` exercises known outage,
+unknown service, untrusted incident text with a redaction canary, and tool budget
+exhaustion. The JSON output includes per-case rubric checks, trace event durations,
+case pass rate and nearest-rank p95 run latency. Other cases and metrics below
+remain evaluation targets, not claims about the benchmark. Timings vary by host.
+
 1.  Clear known incident: enough evidence to identify likely cause.
 2.  Ambiguous incident: agent asks for missing details.
 3.  Low evidence: agent abstains rather than inventing a cause.
