@@ -8,10 +8,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up --wait --build
-      - shell: pwsh
-        run: ./scripts/demo.ps1
+      - run: make up
+      - run: make demo
       - if: failure()
         run: docker compose logs
       - if: always()
-        run: docker compose down
+        run: make down

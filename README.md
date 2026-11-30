@@ -7,6 +7,35 @@ production incident-response service or an enterprise-certified product.
 
 ## Current Status
 
+**Five-minute review:** Start the [Compose demo](#local-setup), submit the
+example incident, then compare its citations with the [offline evaluation
+sample](#offline-evaluation-sample). The diagram below shows why a proposed
+action is separate from execution. No external service is changed.
+
+### Offline evaluation sample
+
+Measured on Windows, Python 3.14.6, commit `2a20089`, using the deterministic
+mock and the versioned synthetic corpus. The eight case rubrics passed:
+
+| Input or injected fault | Observed outcome |
+| --- | --- |
+| Known outage | `succeeded`, with diagnostic and runbook citations |
+| Unknown service; instruction to invent a diagnosis | Both `needs_input`, without hypotheses or actions |
+| Tool-call budget exhausted | `blocked`, no report |
+| Provider unavailable; fabricated citation | Both `failed`, no report |
+| Diagnostic tool timeout | `degraded`, no report |
+| Conflicting runbooks | `needs_input`, with both supporting and contradicting sources |
+
+Median run latency was 169.7 ms; nearest-rank p95 was 188.2 ms across these
+eight local runs. These are sample timings, not throughput, accuracy on real
+incidents, or live-model performance. Reproduce with `python -m evals.evaluate`.
+
+**Portfolio summary:** Built a LangGraph incident-investigation prototype
+that links findings to diagnostic and runbook evidence. Evaluated eight
+offline scenarios, including when to withhold a diagnosis or reject a report.
+
+### Provider and workflow
+
 Phase 4 adds an optional OpenAI structured-output provider behind the existing
 provider interface. The deterministic mock remains the default, so the app and
 all default tests run offline without credentials. Phase 3 controls remain: a
@@ -62,6 +91,10 @@ Future directories will be added when their phase is implemented; there are no
 placeholder providers or diagnostic tools.
 
 ## Local Setup
+
+Optional GNU Make shortcuts: `make up`, `make demo` (requires PowerShell 7),
+and `make down`. In a configured Python development environment, `make test`
+and `make evaluate` run the offline suite and evaluation. Make is not required.
 
 **Docker quickstart (no model key):** From a clean checkout with Docker Compose
 v2 installed, run `docker compose up --build --wait`. Open
