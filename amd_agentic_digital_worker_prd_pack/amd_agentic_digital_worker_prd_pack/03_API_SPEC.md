@@ -2,9 +2,12 @@
 
 Base path: `/api/v1`
 
-Phase 3 status: incident, run, report, trace, health, read-only knowledge, and
-plan-bound simulated action endpoints below are implemented. Knowledge mutation,
-real remediation, and evaluation remain planned.
+Phase 4 status: incident, run, report, trace, health, read-only knowledge, and
+plan-bound simulated action endpoints below are implemented. Runs use the mock
+provider by default or an optional OpenAI structured-output provider. Provider
+failures are persisted run outcomes (HTTP 200 with `failed` status), not 502/503
+responses. Trace provider events include token `usage` when available.
+Knowledge mutation, real remediation, and evaluation remain planned.
 The OpenAPI schema at `/openapi.json` describes the implemented contracts.
 
 ## 1. Create an incident

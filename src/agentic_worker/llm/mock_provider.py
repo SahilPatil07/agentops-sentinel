@@ -6,6 +6,7 @@ from agentic_worker.domain.models import (
     ObservedFact,
     RecommendedAction,
 )
+from agentic_worker.llm.base import ProviderResult
 from agentic_worker.retrieval.models import RetrievalResult, citation_from_chunk
 
 
@@ -18,7 +19,7 @@ class MockProvider:
         incident: IncidentRecord,
         observations: list[Observation],
         retrieval: RetrievalResult,
-    ) -> str:
+    ) -> ProviderResult:
         evidence = [item for item in observations if item.service == incident.service]
         signals = {item.signal: item for item in evidence}
         unreachable = signals.get("dependency_unreachable")
@@ -122,4 +123,4 @@ class MockProvider:
                 "All actions are recommendations only; nothing was executed.",
             ],
         )
-        return report.model_dump_json()
+        return ProviderResult(content=report.model_dump_json())

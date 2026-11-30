@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,10 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test"] = "local"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    provider: Literal["mock", "openai"] = "mock"
+    openai_api_key: SecretStr | None = None
+    openai_model: str = Field(default="gpt-4.1-mini", min_length=1, max_length=100)
+    max_provider_output_tokens: int = Field(default=2048, ge=128, le=16_384)
     max_request_bytes: int = Field(default=65_536, ge=1_024, le=1_048_576)
     database_path: str = Field(default="agentops.sqlite3", min_length=1, max_length=500)
     max_graph_steps: int = Field(default=8, ge=1, le=32)
@@ -27,3 +31,11 @@ class Settings(BaseSettings):
     retrieval_top_k: int = Field(default=2, ge=1, le=8)
     retrieval_min_score: float = Field(default=0.12, ge=0, le=1, allow_inf_nan=False)
     retrieval_timeout_seconds: float = Field(default=3.0, gt=0, le=30, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def provider_configuration(self) -> "Settings":
+        if self.provider == "openai" and (
+            self.openai_api_key is None or not self.openai_api_key.get_secret_value().strip()
+        ):
+            raise ValueError("OpenAI provider requires WORKER_OPENAI_API_KEY")
+        return self

@@ -14,6 +14,7 @@ from agentic_worker.domain.models import (
     IncidentRecord,
     IncidentReport,
     KnowledgeCitation,
+    ModelUsage,
     Observation,
     RunRecord,
     RunRequest,
@@ -23,7 +24,7 @@ from agentic_worker.domain.models import (
     TraceEventName,
     TraceStage,
 )
-from agentic_worker.llm.base import ReportProvider
+from agentic_worker.llm.base import ProviderError, ReportProvider, RetryableProviderError
 from agentic_worker.persistence.store import Store
 from agentic_worker.retrieval.index import KnowledgeIndex
 from agentic_worker.retrieval.models import RetrievalResult, citation_from_chunk
@@ -142,6 +143,7 @@ class RunExecution:
         tool_name: ToolName | None = None,
         observations: list[Observation] | None = None,
         knowledge_citations: list[KnowledgeCitation] | None = None,
+        usage: ModelUsage | None = None,
         error_code: FailureCode | None = None,
         duration_ms: float = 0.0,
     ) -> None:
@@ -155,6 +157,7 @@ class RunExecution:
             tool_name=tool_name,
             observations=observations or [],
             knowledge_citations=knowledge_citations or [],
+            usage=usage,
             error_code=error_code,
             duration_ms=duration_ms,
         )
@@ -262,23 +265,31 @@ class RunExecution:
         for attempt in range(self.service.settings.max_provider_attempts):
             await self.emit("report", "provider_started")
             started = perf_counter()
+            usage: ModelUsage | None = None
             try:
-                raw = await asyncio.wait_for(
+                result = await asyncio.wait_for(
                     self.service.provider.generate_report(
                         state["incident"], state["observations"], state["retrieval"]
                     ),
                     timeout=self.service.settings.provider_timeout_seconds,
                 )
+                raw = result.content
+                usage = result.usage
                 if len(raw.encode("utf-8")) > self.service.settings.max_report_bytes:
                     raise RunFailure("output_limit_exceeded")
                 report = IncidentReport.model_validate_json(raw)
-            except (TimeoutError, ValidationError) as exc:
+            except (TimeoutError, RetryableProviderError, ValidationError) as exc:
                 code: FailureCode = (
                     "provider_timeout" if isinstance(exc, TimeoutError) else "invalid_report"
                 )
-                await self.emit("report", "provider_failed", error_code=code)
+                if isinstance(exc, RetryableProviderError):
+                    code = "provider_failed"
+                await self.emit("report", "provider_failed", error_code=code, usage=usage)
                 if attempt + 1 == self.service.settings.max_provider_attempts:
                     raise RunFailure(code) from exc
+            except ProviderError as exc:
+                await self.emit("report", "provider_failed", error_code="provider_failed")
+                raise RunFailure("provider_failed") from exc
             except RunFailure as exc:
                 await self.emit("report", "provider_failed", error_code=exc.code)
                 raise
@@ -287,7 +298,10 @@ class RunExecution:
                 raise RunFailure("provider_failed") from exc
             else:
                 await self.emit(
-                    "report", "provider_completed", duration_ms=(perf_counter() - started) * 1000
+                    "report",
+                    "provider_completed",
+                    duration_ms=(perf_counter() - started) * 1000,
+                    usage=usage,
                 )
                 return {"report": report}
         raise RunFailure("provider_failed")

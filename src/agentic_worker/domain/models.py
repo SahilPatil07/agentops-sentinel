@@ -254,6 +254,12 @@ class RunRecord(Contract):
     error_code: FailureCode | None = None
 
 
+class ModelUsage(Contract):
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    total_tokens: int = Field(ge=0)
+
+
 class TraceEvent(Contract):
     run_id: str
     sequence: int = Field(ge=1)
@@ -264,4 +270,5 @@ class TraceEvent(Contract):
     tool_name: ToolName | None = None
     observations: list[Observation] = Field(default_factory=list, max_length=20)
     knowledge_citations: list[KnowledgeCitation] = Field(default_factory=list, max_length=8)
+    usage: ModelUsage | None = None
     error_code: FailureCode | None = None

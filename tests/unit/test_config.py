@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentic_worker.config import Settings
+from agentic_worker.llm.factory import build_provider
 
 
 def test_environment_overrides_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -33,3 +34,26 @@ def test_unsupported_environment_rejected(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("WORKER_ENVIRONMENT", "production")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_mock_provider_is_the_offline_default() -> None:
+    settings = Settings(_env_file=None)
+    provider = build_provider(settings)
+    assert provider.provider_name == "deterministic_mock"
+    assert settings.openai_api_key is None
+
+
+def test_openai_provider_requires_a_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WORKER_PROVIDER", "openai")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_openai_secret_is_masked(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WORKER_PROVIDER", "openai")
+    monkeypatch.setenv("WORKER_OPENAI_API_KEY", "phase-4-secret")
+    settings = Settings(_env_file=None)
+    provider = build_provider(settings)
+    assert provider.provider_name == "openai"
+    assert provider.model_name == "gpt-4.1-mini"
+    assert "phase-4-secret" not in repr(settings)
