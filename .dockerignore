@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!requirements.lock
+!pyproject.toml
+!README.md
+!src/
+!src/agentic_worker/
+!src/agentic_worker/**
+!knowledge/
+!knowledge/**
+**/__pycache__/
+**/*.pyc

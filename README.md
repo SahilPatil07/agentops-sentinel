@@ -63,6 +63,15 @@ placeholder providers or diagnostic tools.
 
 ## Local Setup
 
+**Docker quickstart (no model key):** From a clean checkout with Docker Compose
+v2 installed, run `docker compose up --build --wait`. Open
+<http://127.0.0.1:8000/docs>, or run `.\scripts\demo.ps1` in PowerShell to
+submit a synthetic incident and print its cited report. A successful demo
+returns a deployment-related hypothesis, diagnostic and runbook citations,
+and an unexecuted recommendation. The service binds to loopback; a named volume
+retains the local stores across `docker compose down` and restart. If startup
+fails, check `docker compose logs worker` and whether port 8000 is in use.
+
 Requirements: Python 3.12+ and internet access for the initial dependency install.
 No GPU, LLM credentials, Docker, or corporate model access is required by default.
 The local verification environment is Windows with Python 3.14.6. CI is configured
@@ -360,7 +369,7 @@ Additional scope decisions:
 ## Limitations And Next Phase
 
 There is no authentication, rate limiter, request-read deadline, real remediation,
-or Docker setup yet. The approval API accepts a reviewer label
+or production deployment configuration yet. The approval API accepts a reviewer label
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
@@ -373,7 +382,7 @@ database. A dependency warning should be investigated rather than suppressed.
 
 Phase 4 provides an optional real provider while keeping the mock default. The
 live provider path is verified only by mocked contract tests unless the opt-in
-live test is run. Later phases expand evaluation and add containerized deployment.
+live test is run. The Compose configuration is for local demonstrations only.
 
 No license has been selected yet. Evaluation metrics will only be published once
 the corresponding features are implemented and verified.

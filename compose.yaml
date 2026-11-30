@@ -1,0 +1,14 @@
+services:
+  worker:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - worker-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  worker-data:
