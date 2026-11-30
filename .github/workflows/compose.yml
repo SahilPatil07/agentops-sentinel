@@ -1,0 +1,17 @@
+name: Compose demo
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --wait --build
+      - shell: pwsh
+        run: ./scripts/demo.ps1
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
