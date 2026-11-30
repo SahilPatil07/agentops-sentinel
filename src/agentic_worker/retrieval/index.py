@@ -1,5 +1,7 @@
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from agentic_worker.retrieval.chunking import chunk_document
@@ -139,10 +141,11 @@ class KnowledgeIndex:
             ).fetchone()
         return KnowledgeChunk.model_validate(self._chunk_data(row)) if row is not None else None
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path, timeout=5)
-        connection.row_factory = sqlite3.Row
-        return connection
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.database_path, timeout=5)) as connection, connection:
+            connection.row_factory = sqlite3.Row
+            yield connection
 
     @staticmethod
     def _chunk_data(row: sqlite3.Row) -> dict[str, object]:
