@@ -12,6 +12,13 @@ example incident, then compare its citations with the [offline evaluation
 sample](#offline-evaluation-sample). The diagram below shows why a proposed
 action is separate from execution. No external service is changed.
 
+![Offline API demo: a known incident produces cited findings and an unexecuted recommendation; an unknown service produces no hypothesis or action.](demo.gif)
+
+This four-frame replay shows results from two local API requests using the
+deterministic mock. To reproduce without Docker, follow the Python setup below,
+start the API, and run `.\scripts\demo.ps1` in another PowerShell terminal.
+The [investigation walkthrough](#try-an-investigation) includes the unknown-service case.
+
 ### Offline evaluation sample
 
 Measured on Windows, Python 3.14.6, commit `2a20089`, using the deterministic
