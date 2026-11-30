@@ -16,7 +16,7 @@ plan-versioned approvals, and idempotent simulated remediation.
 This is a simulation over fixed diagnostics and an eight-document synthetic
 corpus, not a general incident diagnosis system. The hashing retriever is a
 reproducible lexical RAG baseline, not semantic understanding. Production action
-execution, evaluation, and a dashboard are not implemented.
+execution and a dashboard are not implemented. Phase 5 adds an offline evaluation baseline.
 
 ### Optional OpenAI provider
 
@@ -262,6 +262,12 @@ record, and unavailable reports return 409.
 
 ## Validation
 
+From the checkout root, with development dependencies installed and no
+`WORKER_*` environment overrides, run `python -m evals.evaluate`. It runs
+four fixed synthetic cases through the in-process API against temporary stores,
+writes timestamped JSON and Markdown under `reports`, and exits nonzero on
+a failed case. Results measure the deterministic mock, not live model quality.
+
 ```powershell
 .venv/Scripts/python.exe -m pytest -q
 .venv/Scripts/python.exe -m ruff check .
@@ -354,7 +360,7 @@ Additional scope decisions:
 ## Limitations And Next Phase
 
 There is no authentication, rate limiter, request-read deadline, real remediation,
-Docker setup, or evaluation runner yet. The approval API accepts a reviewer label
+or Docker setup yet. The approval API accepts a reviewer label
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
@@ -367,7 +373,7 @@ database. A dependency warning should be investigated rather than suppressed.
 
 Phase 4 provides an optional real provider while keeping the mock default. The
 live provider path is verified only by mocked contract tests unless the opt-in
-live test is run. Later phases add evaluation and containerized deployment.
+live test is run. Later phases expand evaluation and add containerized deployment.
 
 No license has been selected yet. Evaluation metrics will only be published once
 the corresponding features are implemented and verified.
