@@ -86,6 +86,17 @@ This is not a public-deployment security gate. Authentication, rate
 limits, request-header deadlines, and connection limits remain necessary
 before public exposure.
 
+## Phase 9 --- Document-ingestion triage focus
+
+First slice: require explicit selection of the fictional extraction-host-change
+diagnostic snapshot. Without selection, the offline mock requests evidence
+instead of attaching the snapshot to every incident for that service. Test and
+evaluate the two paths, document the intended users and limitations, and show
+replays of measured local results.
+
+Real diagnostic integrations, authenticated users, production data handling,
+and validation against real incidents remain future work.
+
 ## Suggested weekly plan
 
 Week 1: foundation + deterministic workflow\

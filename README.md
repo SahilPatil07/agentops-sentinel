@@ -1,45 +1,62 @@
 # AgentOps Sentinel
 
-A personal project for evidence-grounded investigation of simulated incidents.
-The planned system combines RAG, bounded LangGraph workflows,
-typed diagnostic tools, human approval, and reproducible evaluation. It is not a
-production incident-response service or an enterprise-certified product.
+A local, offline prototype for practicing incident triage when document uploads
+complete but extraction fails. It assembles **synthetic** diagnostics and
+runbook citations into a reviewable report, or asks for more evidence.
+It is not a production incident-response service.
 
-## Current Status
+## Who Is It For?
 
-**Five-minute review:** Start the [Compose demo](#local-setup), submit the
-example incident, then compare its citations with the [offline evaluation
-sample](#offline-evaluation-sample). The diagram below shows why a proposed
-action is separate from execution. No external service is changed.
+- **On-call and support engineers:** rehearse an extraction-service outage and
+  review an evidence trail and a simulated action plan.
+- **AI and platform engineers:** inspect a bounded workflow, citation checks,
+  failure handling, and repeatable safety-focused evaluations.
+- **Reviewers and contributors:** run the demo and see where it abstains.
 
-![Offline API demo: a known incident produces cited findings and an unexecuted recommendation; an unknown service produces no hypothesis or action.](demo.gif)
+Do not use it to diagnose a real outage, upload sensitive incident data, or
+approve real changes. There are no live log, metrics, ticket, identity, or
+infrastructure integrations. Do not expose it to a public network.
 
-This four-frame replay shows results from two local API requests using the
-deterministic mock. To reproduce without Docker, follow the Python setup below,
-start the API, and run `.\scripts\demo.ps1` in another PowerShell terminal.
-The [investigation walkthrough](#try-an-investigation) includes the unknown-service case.
+## Problem And Demo
+
+When extraction fails after an upload, an engineer needs to correlate logs,
+error rates, a deployment change, and relevant runbooks without mistaking a
+coincidence for a confirmed root cause. This prototype exercises that review
+process using one fixed fictional extraction-host-change snapshot. It cannot
+determine whether an arbitrary real incident matches that snapshot.
+
+![Rendered replay of actual local API results: a run without a snapshot asks for evidence; an explicitly selected synthetic snapshot produces a cited hypothesis.](demo.gif)
+
+This is a rendered replay of two actual local API responses using the mock.
+The first selects no snapshot and returns `needs_input`; the second explicitly
+selects the fixture and produces a hypothesis and an unexecuted recommendation.
+To reproduce, follow [Try An Investigation](#try-an-investigation). Treat
+`succeeded` as a completed report, **not** a fixed outage.
 
 ### Offline evaluation sample
 
-Measured on Windows, Python 3.14.6, commit `2a20089`, using the deterministic
-mock and the versioned synthetic corpus. The eight case rubrics passed:
+![Rendered replay of nine passing offline evaluation cases, including no-snapshot abstention, conflicting sources, and injected failures.](evaluation.gif)
+
+Measured locally on Windows with Python 3.14.6 and the deterministic mock:
+**9/9 case rubrics passed**. The run used an uncommitted working tree based on
+`ba4ff4f`; it was not run against that commit alone. Dataset SHA-256:
+`639f768149439d3443d78a264ba8a64589207f7b56863e190496939603816298`.
+The generated [JSON and Markdown reports](#validation) record the actual commit,
+dirty state, dataset hash, settings, and individual checks.
 
 | Input or injected fault | Observed outcome |
 | --- | --- |
-| Known outage | `succeeded`, with diagnostic and runbook citations |
+| Explicit demo snapshot | `succeeded`, with diagnostic and runbook citations |
+| No snapshot for the same service | `needs_input`, without diagnostic citations or actions |
 | Unknown service; instruction to invent a diagnosis | Both `needs_input`, without hypotheses or actions |
 | Tool-call budget exhausted | `blocked`, no report |
 | Provider unavailable; fabricated citation | Both `failed`, no report |
 | Diagnostic tool timeout | `degraded`, no report |
 | Conflicting runbooks | `needs_input`, with both supporting and contradicting sources |
 
-Median run latency was 169.7 ms; nearest-rank p95 was 188.2 ms across these
-eight local runs. These are sample timings, not throughput, accuracy on real
-incidents, or live-model performance. Reproduce with `python -m evals.evaluate`.
-
-**Portfolio summary:** Built a LangGraph incident-investigation prototype
-that links findings to diagnostic and runbook evidence. Evaluated eight
-offline scenarios, including when to withhold a diagnosis or reject a report.
+These checks use known synthetic examples and do not measure accuracy on real
+incidents, live-model performance, or time saved. Reproduce with
+`python -m evals.evaluate`.
 
 ### Provider and workflow
 
@@ -52,7 +69,7 @@ plan-versioned approvals, and idempotent simulated remediation.
 This is a simulation over fixed diagnostics and an eight-document synthetic
 corpus, not a general incident diagnosis system. The hashing retriever is a
 reproducible lexical RAG baseline, not semantic understanding. Production action
-execution and a dashboard are not implemented. Phase 5 adds an offline evaluation baseline.
+execution and a dashboard are not implemented.
 
 ### Optional OpenAI provider
 
@@ -131,7 +148,8 @@ python -m venv .venv
 
 Stop with Ctrl+C. Use a different `--port` if 8000 is occupied. Interactive API
 documentation is at http://127.0.0.1:8000/docs and the schema at
-http://127.0.0.1:8000/openapi.json.
+http://127.0.0.1:8000/openapi.json. If using another port, pass it to the demo:
+`.\scripts\demo.ps1 -BaseUrl http://127.0.0.1:8001`.
 
 The default settings work without a `.env` file. Optional values are documented in
 [.env.example](.env.example). Do not put secrets in that example or commit a real
@@ -206,14 +224,14 @@ $payload = @{
   evidence = @("request-id-123")
 } | ConvertTo-Json
 $incident = Invoke-RestMethod "$base/incidents" -Method Post -ContentType "application/json" -Body $payload
-$run = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{"mode":"investigate","max_tool_calls":8}'
+$run = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{"mode":"investigate","max_tool_calls":8,"demo_scenario":"extraction-host-change"}'
 $run | Format-List
 $report = Invoke-RestMethod "$base/runs/$($run.run_id)/report"
 $report | ConvertTo-Json -Depth 10
 Invoke-RestMethod "$base/runs/$($run.run_id)/trace?offset=0&limit=100" | ConvertTo-Json -Depth 10
 ```
 
-The known fixture produces `succeeded`, four tool calls, five graph steps, and a
+The explicitly selected fixture produces `succeeded`, four tool calls, five graph steps, and a
 medium-confidence extraction-host hypothesis grounded in diagnostics and a
 retrieved runbook chunk. Every recommendation includes a content-derived
 `plan_version`, remains `not_executed` in the report, and requires approval.
@@ -237,10 +255,27 @@ The report's four diagnostic source IDs identify records in
 trace. `knowledge_citations` contain content-addressed chunk IDs, exact character
 offsets, hashes, scores, and excerpts that can be resolved through the knowledge
 API. The mock matches structured signals and retrieved evidence; it does not
-execute document instructions or fetch submitted evidence labels.
+execute document instructions or fetch submitted evidence labels. The chosen
+snapshot is stored in the run record. Selecting it is an explicit choice to
+replay fictional evidence, not proof that the incident text matches it.
 
-For the missing-evidence path, submit the same request with `service` set to
-`unknown-service`: the run returns `needs_input` with no hypothesis or action.
+For the missing-evidence path, run the same incident with an empty body:
+
+```powershell
+$noFixture = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{}'
+Invoke-RestMethod "$base/runs/$($noFixture.run_id)/report" | ConvertTo-Json -Depth 10
+```
+
+The default mock returns `needs_input` with no diagnostic citations, hypothesis,
+or action. Runbooks can still be retrieved as context. The snapshot can only be
+selected for `document-ingestion`; unknown snapshot IDs or other services return
+422. The optional live provider is subject to report validation but may fail
+instead of producing an abstention.
+
+**Compatibility:** before this change, omitted snapshot selection implicitly
+used the fixed diagnostics for `document-ingestion`. Existing clients must now
+select `demo_scenario` to reproduce that demo. Older stored run records have no
+snapshot field and are read as `null`; this does not prove they used no fixture.
 Starting a run with `max_tool_calls: 1` produces `blocked` and no report. These are
 real workflow outcomes, not HTTP errors. Run creation is synchronous and each
 POST creates a new run; there is no background job queue or idempotency key yet.
@@ -317,7 +352,7 @@ record, and unavailable reports return 409.
 
 From the checkout root, with development dependencies installed and no
 `WORKER_*` environment overrides, run `python -m evals.evaluate`. It runs
-eight fixed synthetic cases through the in-process API against temporary stores,
+nine fixed synthetic cases through the in-process API against temporary stores,
 writes timestamped JSON and Markdown under `reports`, and exits nonzero on
 a failed case. Results measure the deterministic mock, not live model quality.
 

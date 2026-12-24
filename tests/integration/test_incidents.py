@@ -18,6 +18,65 @@ INCIDENT = {
 }
 
 
+@pytest.mark.parametrize(
+    "description",
+    [
+        "The issue is expired customer credentials, not an extraction host failure.",
+        "Uploads fail with an unknown cause.",
+    ],
+)
+def test_unselected_snapshot_does_not_invent_diagnostic_evidence(description: str) -> None:
+    with TestClient(create_app(Settings(_env_file=None))) as client:
+        incident = client.post(
+            "/api/v1/incidents", json={**INCIDENT, "description": description}
+        ).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        assert run["status"] == "needs_input"
+        assert run["demo_scenario"] is None
+        report = client.get(f"/api/v1/runs/{run['run_id']}/report").json()
+        assert report["source_citations"] == []
+        assert report["observed_facts"] == []
+        assert report["hypotheses"] == []
+        assert report["recommended_actions"] == []
+        assert report["missing_information"]
+
+
+def test_demo_snapshot_is_explicit_and_persisted(tmp_path: Path) -> None:
+    settings = Settings(_env_file=None, database_path=str(tmp_path / "demo.sqlite3"))
+    with TestClient(create_app(settings)) as client:
+        incident = client.post("/api/v1/incidents", json=INCIDENT).json()
+        response = client.post(
+            f"/api/v1/incidents/{incident['incident_id']}/runs",
+            json={"demo_scenario": "extraction-host-change"},
+        )
+        assert response.status_code == 200
+        run = response.json()
+        assert run["demo_scenario"] == "extraction-host-change"
+        assert run["status"] == "succeeded"
+        report = client.get(f"/api/v1/runs/{run['run_id']}/report").json()
+        assert len(report["source_citations"]) == 4
+    with TestClient(create_app(settings)) as restarted:
+        assert restarted.get(f"/api/v1/runs/{run['run_id']}").json()["demo_scenario"] == (
+            "extraction-host-change"
+        )
+
+
+def test_demo_snapshot_rejects_unknown_scenario_and_mismatched_service() -> None:
+    with TestClient(create_app(Settings(_env_file=None))) as client:
+        known = client.post("/api/v1/incidents", json=INCIDENT).json()
+        unknown = client.post(
+            "/api/v1/incidents", json={**INCIDENT, "service": "other-service"}
+        ).json()
+        for incident_id, scenario in (
+            (known["incident_id"], "unknown-scenario"),
+            (unknown["incident_id"], "extraction-host-change"),
+        ):
+            response = client.post(
+                f"/api/v1/incidents/{incident_id}/runs", json={"demo_scenario": scenario}
+            )
+            assert response.status_code == 422
+
+
 def test_incident_survives_restart(tmp_path: Path) -> None:
     settings = Settings(_env_file=None, database_path=str(tmp_path / "incidents.sqlite3"))
     with TestClient(create_app(settings)) as client:
@@ -46,7 +105,10 @@ def test_investigation_report_and_trace_survive_restart(tmp_path: Path) -> None:
     settings = Settings(_env_file=None, database_path=str(tmp_path / "investigation.sqlite3"))
     with TestClient(create_app(settings)) as client:
         incident = client.post("/api/v1/incidents", json=INCIDENT).json()
-        response = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={})
+        response = client.post(
+            f"/api/v1/incidents/{incident['incident_id']}/runs",
+            json={"demo_scenario": "extraction-host-change"},
+        )
         assert response.status_code == 200
         run = response.json()
         assert run["status"] == "succeeded", run
@@ -98,7 +160,10 @@ def test_conflicting_retrieval_abstains() -> None:
     settings = Settings(_env_file=None, retrieval_top_k=4, retrieval_min_score=0)
     with TestClient(create_app(settings)) as client:
         incident = client.post("/api/v1/incidents", json=INCIDENT).json()
-        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        run = client.post(
+            f"/api/v1/incidents/{incident['incident_id']}/runs",
+            json={"demo_scenario": "extraction-host-change"},
+        ).json()
         assert run["status"] == "needs_input"
         report = client.get(f"/api/v1/runs/{run['run_id']}/report").json()
         assert report["hypotheses"] == []

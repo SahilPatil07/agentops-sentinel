@@ -3,9 +3,10 @@
 ## Product: Enterprise Digital Worker --- Agentic Incident Operations Engineer
 
 **Version:** 1.0\
-**Status:** Build specification\
-**Audience:** Portfolio reviewers, AI engineering interviewers,
-contributors
+**Status:** Historical build specification; see the README for implemented
+behavior and current limitations.\
+**Audience:** On-call and support engineers rehearsing simulated incidents,
+platform engineers, reviewers, and contributors
 
 ## 1. Problem statement
 
@@ -17,8 +18,10 @@ facts or taking risky actions autonomously.
 
 ## 2. Product vision
 
-A reliable agentic system that turns an incident description into an
-evidence-backed diagnosis and a safe, reviewable remediation plan.
+An offline prototype that helps people rehearse the investigation of a
+document-extraction outage with explicitly selected synthetic evidence and a
+reviewable simulated action plan. Real incident integrations and enterprise
+deployment are not implemented.
 
 ## 3. Target users
 
@@ -40,6 +43,10 @@ modify infrastructure or data.
 ## 5. MVP scope
 
 ### In scope
+
+The following are original MVP goals, not a list of completed features.
+The current retrieval corpus is Markdown-only and uses a lexical hashing
+baseline; PDF support, hybrid search, and a dedicated UI are not implemented.
 
 -   Incident intake with typed schema and validation.
 -   RAG over a small corpus of Markdown/PDF/text runbooks and past

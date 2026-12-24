@@ -14,6 +14,7 @@ from agentic_worker.domain.models import (
     ActionExecutionRecord,
     ApprovalRecord,
     ApprovalRequest,
+    DemoScenario,
     IncidentCreate,
     IncidentRecord,
     IncidentReport,
@@ -159,7 +160,9 @@ class Store:
                 raise WorkerError(ErrorCode.NOT_FOUND)
             return IncidentRecord.model_validate_json(row.payload)
 
-    def create_run(self, incident_id: str, max_tool_calls: int) -> RunRecord:
+    def create_run(
+        self, incident_id: str, max_tool_calls: int, demo_scenario: DemoScenario | None = None
+    ) -> RunRecord:
         self.get_incident(incident_id)
         record = RunRecord(
             run_id=f"run_{uuid4().hex}",
@@ -167,6 +170,7 @@ class Store:
             status=RunStatus.RUNNING,
             created_at=datetime.now(UTC),
             max_tool_calls=max_tool_calls,
+            demo_scenario=demo_scenario,
         )
         with Session(self.engine) as session, session.begin():
             session.add(

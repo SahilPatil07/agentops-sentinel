@@ -17,7 +17,10 @@ INCIDENT = {
 
 def create_proposed_action(client: TestClient) -> tuple[str, str, str]:
     incident = client.post("/api/v1/incidents", json=INCIDENT).json()
-    run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+    run = client.post(
+        f"/api/v1/incidents/{incident['incident_id']}/runs",
+        json={"demo_scenario": "extraction-host-change"},
+    ).json()
     report = client.get(f"/api/v1/runs/{run['run_id']}/report").json()
     action = report["recommended_actions"][0]
     return run["run_id"], action["action_id"], action["plan_version"]

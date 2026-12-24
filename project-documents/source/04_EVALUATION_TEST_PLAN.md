@@ -17,12 +17,15 @@ Do not place hidden answer keys in runtime prompts.
 
 ## 3. Required cases
 
-Current executable baseline: `python -m evals.evaluate` exercises known outage,
+Current executable baseline: `python -m evals.evaluate` exercises an explicitly
+selected synthetic outage, an unselected snapshot for the same service,
 unknown service, untrusted incident text with a redaction canary, and tool budget
 exhaustion, conflicting runbooks, simulated provider outage, tool timeout and
 fabricated citations. Failure cases require the expected error and no accessible
 report. The JSON output includes per-case rubric checks, trace event durations,
-case pass rate and nearest-rank p95 run latency. Other cases and metrics below
+case pass rate and nearest-rank p95 run latency. Reports record the commit,
+working-tree dirty state, and dataset SHA-256; a dirty run cannot be reproduced
+from the commit alone. Other cases and metrics below
 remain evaluation targets, not claims about the benchmark. Timings vary by host.
 
 1.  Clear known incident: enough evidence to identify likely cause.
