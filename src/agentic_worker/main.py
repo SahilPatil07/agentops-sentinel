@@ -55,7 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=False,
         lifespan=lifespan,
         responses={
-            status: {"model": ErrorResponse} for status in (400, 403, 404, 409, 413, 422, 500)
+            status: {"model": ErrorResponse} for status in (400, 403, 404, 408, 409, 413, 422, 500)
         },
     )
     application.state.settings = configuration

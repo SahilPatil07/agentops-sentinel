@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     openai_model: str = Field(default="gpt-4.1-mini", min_length=1, max_length=100)
     max_provider_output_tokens: int = Field(default=2048, ge=128, le=16_384)
     max_request_bytes: int = Field(default=65_536, ge=1_024, le=1_048_576)
+    request_read_timeout_seconds: float = Field(default=10.0, gt=0, le=120, allow_inf_nan=False)
     database_path: str = Field(default="agentops.sqlite3", min_length=1, max_length=500)
     max_graph_steps: int = Field(default=8, ge=1, le=32)
     max_tool_calls: int = Field(default=8, ge=1, le=16)

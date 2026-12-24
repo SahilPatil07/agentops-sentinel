@@ -146,3 +146,121 @@ def test_streamed_body_rejected_before_downstream_execution() -> None:
     )
     asyncio.run(middleware({"type": "http", "method": "POST", "headers": []}, receive, send))
     assert sent[0]["status"] == 413
+
+
+@pytest.mark.parametrize("send_initial_chunk", [False, True])
+def test_stalled_request_body_times_out_before_downstream(send_initial_chunk: bool) -> None:
+    sent: list[Message] = []
+    calls = 0
+
+    async def receive() -> Message:
+        nonlocal calls
+        calls += 1
+        if send_initial_chunk and calls == 1:
+            return {"type": "http.request", "body": b"partial", "more_body": True}
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    async def downstream(scope: Scope, receive: Receive, send: Send) -> None:
+        pytest.fail("Incomplete request reached application code")
+
+    middleware = RequestBoundaryMiddleware(
+        downstream, Settings(_env_file=None, request_read_timeout_seconds=0.05)
+    )
+    scope: Scope = {"type": "http", "method": "POST", "headers": []}
+    asyncio.run(asyncio.wait_for(middleware(scope, receive, send), timeout=0.5))
+    assert sent[0]["status"] == 408
+    assert b'"code":"request_timeout"' in sent[1]["body"]
+    assert (b"x-request-id", scope["state"]["request_id"].encode("ascii")) in sent[0]["headers"]
+
+
+def test_request_body_deadline_is_total_not_per_chunk() -> None:
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        await asyncio.sleep(0.03)
+        return {"type": "http.request", "body": b"x", "more_body": True}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    async def downstream(scope: Scope, receive: Receive, send: Send) -> None:
+        pytest.fail("Incomplete request reached application code")
+
+    middleware = RequestBoundaryMiddleware(
+        downstream, Settings(_env_file=None, request_read_timeout_seconds=0.05)
+    )
+    asyncio.run(
+        asyncio.wait_for(
+            middleware({"type": "http", "method": "POST", "headers": []}, receive, send),
+            timeout=0.5,
+        )
+    )
+    assert sent[0]["status"] == 408
+
+
+def test_complete_streamed_body_reaches_downstream() -> None:
+    messages = iter(
+        [
+            {"type": "http.request", "body": b"first", "more_body": True},
+            {"type": "http.request", "body": b"second", "more_body": False},
+        ]
+    )
+    received: list[Message] = []
+
+    async def receive() -> Message:
+        return next(messages)
+
+    async def send(message: Message) -> None:
+        pytest.fail("Downstream did not send a response")
+
+    async def downstream(scope: Scope, receive: Receive, send: Send) -> None:
+        received.append(await receive())
+
+    middleware = RequestBoundaryMiddleware(downstream, Settings(_env_file=None))
+    asyncio.run(middleware({"type": "http", "method": "POST", "headers": []}, receive, send))
+    assert received == [{"type": "http.request", "body": b"firstsecond", "more_body": False}]
+
+
+@pytest.mark.parametrize(("receive_error", "expected_status"), [(False, None), (True, 500)])
+def test_disconnected_or_failed_request_does_not_reach_downstream(
+    receive_error: bool, expected_status: int | None
+) -> None:
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        if receive_error:
+            raise TimeoutError("unrelated transport failure")
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    async def downstream(scope: Scope, receive: Receive, send: Send) -> None:
+        pytest.fail("Disconnected or failed request reached application code")
+
+    middleware = RequestBoundaryMiddleware(downstream, Settings(_env_file=None))
+    asyncio.run(middleware({"type": "http", "method": "POST", "headers": []}, receive, send))
+    if expected_status is None:
+        assert not sent
+    else:
+        assert sent[0]["status"] == expected_status
+        assert b"unrelated transport failure" not in sent[1]["body"]
+
+
+def test_request_cancellation_is_propagated() -> None:
+    async def receive() -> Message:
+        raise asyncio.CancelledError
+
+    async def send(message: Message) -> None:
+        pytest.fail("Cancelled request sent a response")
+
+    async def downstream(scope: Scope, receive: Receive, send: Send) -> None:
+        pytest.fail("Cancelled request reached application code")
+
+    middleware = RequestBoundaryMiddleware(downstream, Settings(_env_file=None))
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(middleware({"type": "http", "method": "POST", "headers": []}, receive, send))

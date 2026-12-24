@@ -141,6 +141,7 @@ not depend on storage. Evaluation routes and CLI are planned and are not runnabl
 -   400: malformed request
 -   401/403: authentication/authorization failure when auth is enabled
 -   404: resource not found
+-   408: request body was not received within the configured total read deadline
 -   409: invalid state transition or stale approval plan
 -   422: schema validation failure
 -   429: rate limit

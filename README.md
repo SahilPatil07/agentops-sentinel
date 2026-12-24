@@ -93,7 +93,7 @@ flowchart LR
 ```
 
 The complete architecture and product requirements remain in the supplied
-[documentation pack](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/00_PROJECT_OVERVIEW.md).
+[documentation pack](project-documents/source/00_PROJECT_OVERVIEW.md).
 Future directories will be added when their phase is implemented; there are no
 placeholder providers or diagnostic tools.
 
@@ -142,6 +142,7 @@ The default settings work without a `.env` file. Optional values are documented 
 | `WORKER_ENVIRONMENT` | `local` | `local`, `test` |
 | `WORKER_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `WORKER_MAX_REQUEST_BYTES` | `65536` | Integer from 1024 to 1048576 |
+| `WORKER_REQUEST_READ_TIMEOUT_SECONDS` | `10` | Total body-read deadline in seconds, greater than 0 and at most 120 |
 | `WORKER_DATABASE_PATH` | `agentops.sqlite3` | Local SQLite file path or `:memory:` |
 | `WORKER_MAX_GRAPH_STEPS` | `8` | Integer from 1 to 32 |
 | `WORKER_MAX_TOOL_CALLS` | `8` | Integer from 1 to 16 |
@@ -164,7 +165,10 @@ The default settings work without a `.env` file. Optional values are documented 
 
 Unknown `.env` keys and invalid settings fail startup. `WORKER_ENVIRONMENT` is a
 configuration label, not authentication or a deployment security boundary.
-Request-body limits apply to declared lengths and actual streamed bytes.
+Request-body limits apply to declared lengths and actual streamed bytes. The
+body-read deadline starts after request headers reach the application and
+returns HTTP 408 if the body is incomplete; it does not limit request headers,
+response time, or concurrent connections.
 
 The database and vector index are created at startup; relative paths resolve
 from the working directory. Parent directories must already exist. Run only one
@@ -384,12 +388,12 @@ The numbered source documents are retained rather than duplicated under `docs/`:
 
 | Original prompt path | Existing source of truth |
 | --- | --- |
-| `docs/PRD.md` | [01_PRD.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/01_PRD.md) |
-| `docs/ARCHITECTURE.md` | [02_ARCHITECTURE.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/02_ARCHITECTURE.md) |
-| `docs/API_SPEC.md` | [03_API_SPEC.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/03_API_SPEC.md) |
-| `docs/EVALUATION.md` | [04_EVALUATION_TEST_PLAN.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/04_EVALUATION_TEST_PLAN.md) |
-| `docs/SECURITY.md` | [05_SECURITY_RELIABILITY.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/05_SECURITY_RELIABILITY.md) |
-| `docs/IMPLEMENTATION_ROADMAP.md` | [06_IMPLEMENTATION_ROADMAP.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/06_IMPLEMENTATION_ROADMAP.md) |
+| `docs/PRD.md` | [01_PRD.md](project-documents/source/01_PRD.md) |
+| `docs/ARCHITECTURE.md` | [02_ARCHITECTURE.md](project-documents/source/02_ARCHITECTURE.md) |
+| `docs/API_SPEC.md` | [03_API_SPEC.md](project-documents/source/03_API_SPEC.md) |
+| `docs/EVALUATION.md` | [04_EVALUATION_TEST_PLAN.md](project-documents/source/04_EVALUATION_TEST_PLAN.md) |
+| `docs/SECURITY.md` | [05_SECURITY_RELIABILITY.md](project-documents/source/05_SECURITY_RELIABILITY.md) |
+| `docs/IMPLEMENTATION_ROADMAP.md` | [06_IMPLEMENTATION_ROADMAP.md](project-documents/source/06_IMPLEMENTATION_ROADMAP.md) |
 
 Additional scope decisions:
 
@@ -408,7 +412,7 @@ Additional scope decisions:
 
 ## Limitations And Next Phase
 
-There is no authentication, rate limiter, request-read deadline, real remediation,
+There is no authentication, rate limiter, request-header deadline, real remediation,
 or production deployment configuration yet. The approval API accepts a reviewer label
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions

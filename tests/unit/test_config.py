@@ -23,6 +23,20 @@ def test_invalid_limits(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
         Settings(_env_file=None)
 
 
+@pytest.mark.parametrize("value", ["0", "-1", "121", "nan", "inf", "not-a-number"])
+def test_invalid_request_read_timeout(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WORKER_REQUEST_READ_TIMEOUT_SECONDS", value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_request_read_timeout_accepts_configured_upper_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WORKER_REQUEST_READ_TIMEOUT_SECONDS", "120")
+    assert Settings(_env_file=None).request_read_timeout_seconds == 120
+
+
 def test_unknown_settings_rejected(tmp_path: Path) -> None:
     dotenv = tmp_path / ".env"
     dotenv.write_text("WORKER_LOG_LEVLE=DEBUG\n", encoding="utf-8")

@@ -75,6 +75,17 @@ bullets only for features actually implemented
 Exit gate: a reviewer can understand the problem, run the app, inspect
 tests, and verify evidence within five minutes.
 
+## Phase 8 --- Local reliability hardening
+
+First slice: limit the total time spent reading a request body. Return a
+correlated HTTP 408 for incomplete bodies, while retaining the existing
+size limit and disconnect handling. Cover stalled and slow streams,
+configuration validation, cancellation, and transport failures in tests.
+
+This is not a public-deployment security gate. Authentication, rate
+limits, request-header deadlines, and connection limits remain necessary
+before public exposure.
+
 ## Suggested weekly plan
 
 Week 1: foundation + deterministic workflow\

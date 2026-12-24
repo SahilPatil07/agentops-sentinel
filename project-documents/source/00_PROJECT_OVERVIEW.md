@@ -8,8 +8,7 @@ retrieval-augmented generation (RAG), controlled tool use, multi-step
 workflow orchestration, structured outputs, evaluation, observability,
 and human approval gates.
 
-This project targets the AMD Junior Agentic AI Software Development
-Engineer role. It demonstrates Python engineering, LLM integration,
+This personal project demonstrates Python engineering, LLM integration,
 context engineering, RAG, agent orchestration, APIs, reliability,
 testing, deployment, and measurable business outcomes.
 

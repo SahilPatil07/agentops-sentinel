@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from time import perf_counter
 from uuid import uuid4
@@ -16,6 +17,7 @@ class RequestBoundaryMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
         self.max_request_bytes = settings.max_request_bytes
+        self.request_read_timeout_seconds = settings.request_read_timeout_seconds
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -61,19 +63,30 @@ class RequestBoundaryMiddleware:
 
             chunks: list[bytes] = []
             size = 0
-            while True:
-                message = await receive()
-                if message["type"] == "http.disconnect":
-                    status_code = 499
-                    return
-                chunk = message.get("body", b"")
-                size += len(chunk)
-                if size > self.max_request_bytes:
-                    await reject(ErrorCode.REQUEST_TOO_LARGE, 413, "Request body is too large.")
-                    return
-                chunks.append(chunk)
-                if not message.get("more_body", False):
-                    break
+            deadline = asyncio.timeout(self.request_read_timeout_seconds)
+            try:
+                async with deadline:
+                    while True:
+                        message = await receive()
+                        if message["type"] == "http.disconnect":
+                            status_code = 499
+                            return
+                        chunk = message.get("body", b"")
+                        size += len(chunk)
+                        if size > self.max_request_bytes:
+                            break
+                        chunks.append(chunk)
+                        if not message.get("more_body", False):
+                            break
+            except TimeoutError:
+                if not deadline.expired():
+                    raise
+                await reject(ErrorCode.REQUEST_TIMEOUT, 408, "Request body read timed out.")
+                return
+
+            if size > self.max_request_bytes:
+                await reject(ErrorCode.REQUEST_TOO_LARGE, 413, "Request body is too large.")
+                return
 
             body = b"".join(chunks)
             delivered = False
