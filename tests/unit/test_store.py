@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,6 +24,12 @@ def test_interrupted_run_and_trace_survive_restart(tmp_path: Path) -> None:
         )
     )
     run = store.create_run(incident.incident_id, 8)
+    with Session(store.engine) as session, session.begin():
+        row = session.get(RunRow, run.run_id)
+        assert row is not None
+        legacy_payload = json.loads(row.payload)
+        legacy_payload.pop("demo_scenario")
+        row.payload = json.dumps(legacy_payload)
     store.append_trace(
         TraceEvent(
             run_id=run.run_id,
@@ -39,6 +46,7 @@ def test_interrupted_run_and_trace_survive_restart(tmp_path: Path) -> None:
         recovered = restarted.get_run(run.run_id)
         assert recovered.status == RunStatus.FAILED
         assert recovered.error_code == "interrupted"
+        assert recovered.demo_scenario is None
         assert recovered.finished_at is not None
         assert [event.sequence for event in restarted.get_trace(run.run_id)] == [1, 2]
         assert restarted.get_trace(run.run_id)[-1].error_code == "interrupted"

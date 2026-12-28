@@ -1,38 +1,70 @@
 # AgentOps Sentinel
 
-A personal project for evidence-grounded investigation of simulated incidents.
-The planned system combines RAG, bounded LangGraph workflows,
-typed diagnostic tools, human approval, and reproducible evaluation. It is not a
-production incident-response service or an enterprise-certified product.
+A local, offline prototype for practicing incident triage when document uploads
+complete but extraction fails. It assembles **synthetic** diagnostics and
+runbook citations into a reviewable report, or asks for more evidence.
+It is not a production incident-response service.
 
-## Current Status
+[Run locally](#local-setup) · [API walkthrough](#try-an-investigation) · [Evaluation results](evidence/offline.json)
 
-**Five-minute review:** Start the [Compose demo](#local-setup), submit the
-example incident, then compare its citations with the [offline evaluation
-sample](#offline-evaluation-sample). The diagram below shows why a proposed
-action is separate from execution. No external service is changed.
+![Extraction outage investigation with a cited hypothesis, expanded diagnostic and run timeline](evidence/known.png)
+
+**Same incident, different evidence.** [See the workspace without diagnostics](evidence/missing.png).
+The same two knowledge sources are available, but without the four diagnostic
+records the mock asks for evidence instead of recommending a change.
+
+## Who Is It For?
+
+- **On-call and support engineers:** rehearse an extraction-service outage and
+  review an evidence trail and a simulated action plan.
+- **AI and platform engineers:** inspect a bounded workflow, citation checks,
+  failure handling, and repeatable safety-focused evaluations.
+- **Reviewers and contributors:** run the demo and see where it abstains.
+
+Do not use it to diagnose a real outage, upload sensitive incident data, or
+approve real changes. There are no live log, metrics, ticket, identity, or
+infrastructure integrations. Do not expose it to a public network.
+
+## Problem And Demo
+
+When extraction fails after an upload, an engineer needs to correlate logs,
+error rates, a deployment change, and relevant runbooks without mistaking a
+coincidence for a confirmed root cause. This prototype exercises that review
+process using one fixed fictional extraction-host-change snapshot. It cannot
+determine whether an arbitrary real incident matches that snapshot.
+
+![Rendered replay of actual local API results: a run without a snapshot asks for evidence; an explicitly selected synthetic snapshot produces a cited hypothesis.](demo.gif)
+
+This is a rendered replay of two actual local API responses using the mock.
+The first selects no snapshot and returns `needs_input`; the second explicitly
+selects the fixture and produces a hypothesis and an unexecuted recommendation.
+To reproduce, follow [Try An Investigation](#try-an-investigation). Treat
+`succeeded` as a completed report, **not** a fixed outage.
 
 ### Offline evaluation sample
 
-Measured on Windows, Python 3.14.6, commit `2a20089`, using the deterministic
-mock and the versioned synthetic corpus. The eight case rubrics passed:
+![Rendered replay of nine passing offline evaluation cases, including no-snapshot abstention, conflicting sources, and injected failures.](evaluation.gif)
+
+Measured locally on Windows with Python 3.14.6 and the deterministic mock:
+**9/9 case rubrics passed** on a clean checkout of [fb0155b](https://github.com/SahilPatil07/agentops-sentinel/commit/fb0155b32a80d8264cc6a88fce9b01982805fe9a).
+The [raw results](evidence/offline.json) include the dataset hash, configuration
+and per-case checks. Median run latency was 135.8 ms; p95 was 159.8 ms
+(the slowest of nine runs). These are local timings, not a service guarantee.
+The offline test suite passed 109 tests; the optional live provider test was skipped.
 
 | Input or injected fault | Observed outcome |
 | --- | --- |
-| Known outage | `succeeded`, with diagnostic and runbook citations |
+| Explicit demo snapshot | `succeeded`, with diagnostic and runbook citations |
+| No snapshot for the same service | `needs_input`, without diagnostic citations or actions |
 | Unknown service; instruction to invent a diagnosis | Both `needs_input`, without hypotheses or actions |
 | Tool-call budget exhausted | `blocked`, no report |
 | Provider unavailable; fabricated citation | Both `failed`, no report |
 | Diagnostic tool timeout | `degraded`, no report |
 | Conflicting runbooks | `needs_input`, with both supporting and contradicting sources |
 
-Median run latency was 169.7 ms; nearest-rank p95 was 188.2 ms across these
-eight local runs. These are sample timings, not throughput, accuracy on real
-incidents, or live-model performance. Reproduce with `python -m evals.evaluate`.
-
-**Portfolio summary:** Built a LangGraph incident-investigation prototype
-that links findings to diagnostic and runbook evidence. Evaluated eight
-offline scenarios, including when to withhold a diagnosis or reject a report.
+These checks use known synthetic examples and do not measure accuracy on real
+incidents, live-model performance, or time saved. Reproduce with
+`python -m evals.evaluate`.
 
 ### Provider and workflow
 
@@ -44,8 +76,8 @@ plan-versioned approvals, and idempotent simulated remediation.
 
 This is a simulation over fixed diagnostics and an eight-document synthetic
 corpus, not a general incident diagnosis system. The hashing retriever is a
-reproducible lexical RAG baseline, not semantic understanding. Production action
-execution and a dashboard are not implemented. Phase 5 adds an offline evaluation baseline.
+reproducible lexical RAG baseline, not semantic understanding. The local web
+workspace is a synthetic-only preview; production action execution is not implemented.
 
 ### Optional OpenAI provider
 
@@ -86,7 +118,7 @@ flowchart LR
 ```
 
 The complete architecture and product requirements remain in the supplied
-[documentation pack](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/00_PROJECT_OVERVIEW.md).
+[documentation pack](project-documents/source/00_PROJECT_OVERVIEW.md).
 Future directories will be added when their phase is implemented; there are no
 placeholder providers or diagnostic tools.
 
@@ -97,8 +129,9 @@ and `make down`. In a configured Python development environment, `make test`
 and `make evaluate` run the offline suite and evaluation. Make is not required.
 
 **Docker quickstart (no model key):** From a clean checkout with Docker Compose
-v2 installed, run `docker compose up --build --wait`. Open
-<http://127.0.0.1:8000/docs>, or run `.\scripts\demo.ps1` in PowerShell to
+v2 installed, run `docker compose up --build --wait`. Open the
+[local workspace](http://127.0.0.1:8000/), the
+[API documentation](http://127.0.0.1:8000/docs), or run `.\scripts\demo.ps1` in PowerShell to
 submit a synthetic incident and print its cited report. A successful demo
 returns a deployment-related hypothesis, diagnostic and runbook citations,
 and an unexecuted recommendation. The service binds to loopback; a named volume
@@ -108,8 +141,7 @@ fails, check `docker compose logs worker` and whether port 8000 is in use.
 Requirements: Python 3.12+ and internet access for the initial dependency install.
 No GPU, LLM credentials, Docker, or corporate model access is required by default.
 The local verification environment is Windows with Python 3.14.6. CI is configured
-for Python 3.12 and 3.14 on Windows and Linux. Phase 4 local verification:
-88 offline tests passed; the opt-in live provider test was skipped.
+for Python 3.12 and 3.14 on Windows and Linux.
 
 Run from the repository root in PowerShell with Python 3.12+ on your PATH.
 An existing project `.venv` can be reused.
@@ -124,7 +156,15 @@ python -m venv .venv
 
 Stop with Ctrl+C. Use a different `--port` if 8000 is occupied. Interactive API
 documentation is at http://127.0.0.1:8000/docs and the schema at
-http://127.0.0.1:8000/openapi.json.
+http://127.0.0.1:8000/openapi.json. If using another port, pass it to the demo:
+`.\scripts\demo.ps1 -BaseUrl http://127.0.0.1:8001`.
+
+Open http://127.0.0.1:8000/ for the local web workspace. Choose **Extraction
+outage** to explicitly use the fictional diagnostic snapshot, or **Missing
+evidence** to see the abstention path. Expand a source to inspect its diagnostic
+summary or runbook excerpt. The workspace uses the existing API and deterministic
+mock; it disables its run button when an external provider is configured.
+It does not accept or store user API keys or customer incident data.
 
 The default settings work without a `.env` file. Optional values are documented in
 [.env.example](.env.example). Do not put secrets in that example or commit a real
@@ -135,6 +175,7 @@ The default settings work without a `.env` file. Optional values are documented 
 | `WORKER_ENVIRONMENT` | `local` | `local`, `test` |
 | `WORKER_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `WORKER_MAX_REQUEST_BYTES` | `65536` | Integer from 1024 to 1048576 |
+| `WORKER_REQUEST_READ_TIMEOUT_SECONDS` | `10` | Total body-read deadline in seconds, greater than 0 and at most 120 |
 | `WORKER_DATABASE_PATH` | `agentops.sqlite3` | Local SQLite file path or `:memory:` |
 | `WORKER_MAX_GRAPH_STEPS` | `8` | Integer from 1 to 32 |
 | `WORKER_MAX_TOOL_CALLS` | `8` | Integer from 1 to 16 |
@@ -157,7 +198,10 @@ The default settings work without a `.env` file. Optional values are documented 
 
 Unknown `.env` keys and invalid settings fail startup. `WORKER_ENVIRONMENT` is a
 configuration label, not authentication or a deployment security boundary.
-Request-body limits apply to declared lengths and actual streamed bytes.
+Request-body limits apply to declared lengths and actual streamed bytes. The
+body-read deadline starts after request headers reach the application and
+returns HTTP 408 if the body is incomplete; it does not limit request headers,
+response time, or concurrent connections.
 
 The database and vector index are created at startup; relative paths resolve
 from the working directory. Parent directories must already exist. Run only one
@@ -195,14 +239,14 @@ $payload = @{
   evidence = @("request-id-123")
 } | ConvertTo-Json
 $incident = Invoke-RestMethod "$base/incidents" -Method Post -ContentType "application/json" -Body $payload
-$run = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{"mode":"investigate","max_tool_calls":8}'
+$run = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{"mode":"investigate","max_tool_calls":8,"demo_scenario":"extraction-host-change"}'
 $run | Format-List
 $report = Invoke-RestMethod "$base/runs/$($run.run_id)/report"
 $report | ConvertTo-Json -Depth 10
 Invoke-RestMethod "$base/runs/$($run.run_id)/trace?offset=0&limit=100" | ConvertTo-Json -Depth 10
 ```
 
-The known fixture produces `succeeded`, four tool calls, five graph steps, and a
+The explicitly selected fixture produces `succeeded`, four tool calls, five graph steps, and a
 medium-confidence extraction-host hypothesis grounded in diagnostics and a
 retrieved runbook chunk. Every recommendation includes a content-derived
 `plan_version`, remains `not_executed` in the report, and requires approval.
@@ -226,10 +270,27 @@ The report's four diagnostic source IDs identify records in
 trace. `knowledge_citations` contain content-addressed chunk IDs, exact character
 offsets, hashes, scores, and excerpts that can be resolved through the knowledge
 API. The mock matches structured signals and retrieved evidence; it does not
-execute document instructions or fetch submitted evidence labels.
+execute document instructions or fetch submitted evidence labels. The chosen
+snapshot is stored in the run record. Selecting it is an explicit choice to
+replay fictional evidence, not proof that the incident text matches it.
 
-For the missing-evidence path, submit the same request with `service` set to
-`unknown-service`: the run returns `needs_input` with no hypothesis or action.
+For the missing-evidence path, run the same incident with an empty body:
+
+```powershell
+$noFixture = Invoke-RestMethod "$base/incidents/$($incident.incident_id)/runs" -Method Post -ContentType "application/json" -Body '{}'
+Invoke-RestMethod "$base/runs/$($noFixture.run_id)/report" | ConvertTo-Json -Depth 10
+```
+
+The default mock returns `needs_input` with no diagnostic citations, hypothesis,
+or action. Runbooks can still be retrieved as context. The snapshot can only be
+selected for `document-ingestion`; unknown snapshot IDs or other services return
+422. The optional live provider is subject to report validation but may fail
+instead of producing an abstention.
+
+**Compatibility:** before this change, omitted snapshot selection implicitly
+used the fixed diagnostics for `document-ingestion`. Existing clients must now
+select `demo_scenario` to reproduce that demo. Older stored run records have no
+snapshot field and are read as `null`; this does not prove they used no fixture.
 Starting a run with `max_tool_calls: 1` produces `blocked` and no report. These are
 real workflow outcomes, not HTTP errors. Run creation is synchronous and each
 POST creates a new run; there is no background job queue or idempotency key yet.
@@ -238,6 +299,8 @@ POST creates a new run; there is no background job queue or idempotency key yet.
 
 | Endpoint | Result |
 | --- | --- |
+| `GET /` | Local synthetic investigation workspace |
+| `GET /api/v1/preview` | Whether the mock-only workspace can run |
 | `GET /api/v1/health/live` | 200, `{"status":"alive"}` |
 | `GET /api/v1/health/ready` | 200, `{"status":"ready"}` after startup |
 | `POST /api/v1/incidents` | 201, persisted incident with its stable ID |
@@ -306,7 +369,7 @@ record, and unavailable reports return 409.
 
 From the checkout root, with development dependencies installed and no
 `WORKER_*` environment overrides, run `python -m evals.evaluate`. It runs
-eight fixed synthetic cases through the in-process API against temporary stores,
+nine fixed synthetic cases through the in-process API against temporary stores,
 writes timestamped JSON and Markdown under `reports`, and exits nonzero on
 a failed case. Results measure the deterministic mock, not live model quality.
 
@@ -377,12 +440,12 @@ The numbered source documents are retained rather than duplicated under `docs/`:
 
 | Original prompt path | Existing source of truth |
 | --- | --- |
-| `docs/PRD.md` | [01_PRD.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/01_PRD.md) |
-| `docs/ARCHITECTURE.md` | [02_ARCHITECTURE.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/02_ARCHITECTURE.md) |
-| `docs/API_SPEC.md` | [03_API_SPEC.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/03_API_SPEC.md) |
-| `docs/EVALUATION.md` | [04_EVALUATION_TEST_PLAN.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/04_EVALUATION_TEST_PLAN.md) |
-| `docs/SECURITY.md` | [05_SECURITY_RELIABILITY.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/05_SECURITY_RELIABILITY.md) |
-| `docs/IMPLEMENTATION_ROADMAP.md` | [06_IMPLEMENTATION_ROADMAP.md](amd_agentic_digital_worker_prd_pack/amd_agentic_digital_worker_prd_pack/06_IMPLEMENTATION_ROADMAP.md) |
+| `docs/PRD.md` | [01_PRD.md](project-documents/source/01_PRD.md) |
+| `docs/ARCHITECTURE.md` | [02_ARCHITECTURE.md](project-documents/source/02_ARCHITECTURE.md) |
+| `docs/API_SPEC.md` | [03_API_SPEC.md](project-documents/source/03_API_SPEC.md) |
+| `docs/EVALUATION.md` | [04_EVALUATION_TEST_PLAN.md](project-documents/source/04_EVALUATION_TEST_PLAN.md) |
+| `docs/SECURITY.md` | [05_SECURITY_RELIABILITY.md](project-documents/source/05_SECURITY_RELIABILITY.md) |
+| `docs/IMPLEMENTATION_ROADMAP.md` | [06_IMPLEMENTATION_ROADMAP.md](project-documents/source/06_IMPLEMENTATION_ROADMAP.md) |
 
 Additional scope decisions:
 
@@ -401,11 +464,14 @@ Additional scope decisions:
 
 ## Limitations And Next Phase
 
-There is no authentication, rate limiter, request-read deadline, real remediation,
+There is no authentication, rate limiter, request-header deadline, real remediation,
 or production deployment configuration yet. The approval API accepts a reviewer label
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
+Hugging Face sign-in, user-owned provider keys, a per-user secrets vault,
+PostgreSQL, and isolated customer data are not implemented. Do not enter real
+credentials or sensitive incident data into this preview.
 
 If startup fails, verify the interpreter, run `pip check`, and check `.env` keys.
 If imports fail, reinstall the editable package from the repository root. If

@@ -7,6 +7,7 @@ class ErrorCode(StrEnum):
     INVALID_STATE = "invalid_state"
     POLICY_BLOCKED = "policy_blocked"
     REQUEST_TOO_LARGE = "request_too_large"
+    REQUEST_TIMEOUT = "request_timeout"
     HTTP_ERROR = "http_error"
     INTERNAL_ERROR = "internal_error"
 

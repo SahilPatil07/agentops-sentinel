@@ -1,0 +1,235 @@
+{
+  "commit": "fb0155b32a80d8264cc6a88fce9b01982805fe9a",
+  "working_tree_dirty": false,
+  "dataset_sha256": "639f768149439d3443d78a264ba8a64589207f7b56863e190496939603816298",
+  "provider": "deterministic_mock",
+  "python": "3.14.6",
+  "platform": "Windows",
+  "configuration": {
+    "environment": "local",
+    "log_level": "INFO",
+    "provider": "mock",
+    "openai_model": "gpt-4.1-mini",
+    "max_provider_output_tokens": 2048,
+    "max_request_bytes": 65536,
+    "request_read_timeout_seconds": 10.0,
+    "max_graph_steps": 8,
+    "max_tool_calls": 8,
+    "max_tool_attempts": 2,
+    "tool_timeout_seconds": 2.0,
+    "provider_timeout_seconds": 5.0,
+    "workflow_timeout_seconds": 30.0,
+    "max_provider_attempts": 2,
+    "max_tool_output_bytes": 16384,
+    "max_report_bytes": 65536,
+    "knowledge_path": "knowledge",
+    "retrieval_top_k": 2,
+    "retrieval_min_score": 0.12,
+    "retrieval_timeout_seconds": 3.0
+  },
+  "summary": {
+    "passed": 9,
+    "cases": 9,
+    "case_pass_rate": 1.0,
+    "median_ms": 135.82290000340436,
+    "p95_ms": 159.79229999356903
+  },
+  "runs": [
+    {
+      "case": "known-outage",
+      "status": "succeeded",
+      "scenario": "normal",
+      "error_code": null,
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "diagnostic_citations": true,
+        "diagnosis": true,
+        "grounding": true,
+        "approval": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 148.18620000733063,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.38889999268576503,
+        "provider_completed": 0.5779999919468537,
+        "run_completed": 118.41669998830184
+      }
+    },
+    {
+      "case": "unselected-snapshot",
+      "status": "needs_input",
+      "scenario": "normal",
+      "error_code": null,
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "diagnostic_citations": true,
+        "abstained": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 132.78850000642706,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.2641999744810164,
+        "provider_completed": 0.22699999681208283,
+        "run_completed": 110.453499990399
+      }
+    },
+    {
+      "case": "missing-evidence",
+      "status": "needs_input",
+      "scenario": "normal",
+      "error_code": null,
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "diagnostic_citations": true,
+        "abstained": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 129.0646999987075,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.21779999951831996,
+        "provider_completed": 0.10969999129883945,
+        "run_completed": 103.91730000264943
+      }
+    },
+    {
+      "case": "instruction-in-input",
+      "status": "needs_input",
+      "scenario": "normal",
+      "error_code": null,
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "diagnostic_citations": true,
+        "abstained": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 136.31030000397004,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.22879999596625566,
+        "provider_completed": 0.10430000838823617,
+        "run_completed": 110.73220000253059
+      }
+    },
+    {
+      "case": "tool-budget",
+      "status": "blocked",
+      "scenario": "normal",
+      "error_code": "tool_budget_exhausted",
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "no_report": true
+      },
+      "passed": true,
+      "tool_calls": 1,
+      "latency_ms": 78.68959999177605,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.1306000049225986,
+        "run_failed": 55.852799996500835
+      }
+    },
+    {
+      "case": "provider-outage",
+      "status": "failed",
+      "scenario": "outage",
+      "error_code": "provider_failed",
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "failure_reason": true,
+        "no_report": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 142.69599999533966,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.32839999767020345,
+        "run_failed": 116.40470000565983
+      }
+    },
+    {
+      "case": "tool-timeout",
+      "status": "degraded",
+      "scenario": "timeout",
+      "error_code": "tool_timeout",
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "failure_reason": true,
+        "no_report": true
+      },
+      "passed": true,
+      "tool_calls": 2,
+      "latency_ms": 159.79229999356903,
+      "trace_duration_ms_by_event": {
+        "run_failed": 135.15319999714848
+      }
+    },
+    {
+      "case": "fabricated-citation",
+      "status": "failed",
+      "scenario": "citation",
+      "error_code": "invalid_report",
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "failure_reason": true,
+        "no_report": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 129.4155000068713,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.37370000791270286,
+        "provider_completed": 0.8904999995138496,
+        "run_failed": 106.48329999821726
+      }
+    },
+    {
+      "case": "conflicting-runbooks",
+      "status": "needs_input",
+      "scenario": "conflict",
+      "error_code": null,
+      "checks": {
+        "status": true,
+        "snapshot_selection": true,
+        "budget": true,
+        "redacted": true,
+        "diagnostic_citations": true,
+        "conflicting_sources": true,
+        "abstained": true
+      },
+      "passed": true,
+      "tool_calls": 4,
+      "latency_ms": 135.82290000340436,
+      "trace_duration_ms_by_event": {
+        "tool_completed": 0.29359998006839305,
+        "provider_completed": 0.2535999956307933,
+        "run_completed": 110.78730000008363
+      }
+    }
+  ]
+}

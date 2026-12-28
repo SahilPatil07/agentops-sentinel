@@ -2,12 +2,13 @@
 
 Base path: `/api/v1`
 
-Phase 4 status: incident, run, report, trace, health, read-only knowledge, and
+Current status: incident, run, report, trace, health, read-only knowledge, and
 plan-bound simulated action endpoints below are implemented. Runs use the mock
 provider by default or an optional OpenAI structured-output provider. Provider
 failures are persisted run outcomes (HTTP 200 with `failed` status), not 502/503
 responses. Trace provider events include token `usage` when available.
-Knowledge mutation, real remediation, and evaluation remain planned.
+Knowledge mutation and real remediation remain out of scope. An offline
+evaluation CLI exists; there is no evaluation HTTP endpoint.
 The OpenAPI schema at `/openapi.json` describes the implemented contracts.
 
 ## 1. Create an incident
@@ -49,7 +50,8 @@ Request:
 ``` json
 {
   "mode": "investigate",
-  "max_tool_calls": 8
+  "max_tool_calls": 8,
+  "demo_scenario": "extraction-host-change"
 }
 ```
 
@@ -69,8 +71,14 @@ budget, provider/model names, and a nullable error code. Outcomes are `succeeded
 returned a run record, not that the investigation succeeded or an action ran.
 An interrupted run is marked failed on the next single-process startup.
 
-Requests accept only `mode: investigate` and an integer `max_tool_calls` from
-1 to 16 (default 8), capped by the server limit. Every POST creates a new run.
+Requests accept `mode: investigate`, an integer `max_tool_calls` from 1 to 16
+(default 8), capped by the server limit, and optional `demo_scenario`. Omitting
+the scenario uses no synthetic diagnostic snapshot. The explicitly selected
+`extraction-host-change` fixture is allowed only for `document-ingestion`;
+unknown values or incompatible services return 422. The selection is persisted
+in the run. Older records without this field deserialize as `null`, so `null`
+does not identify whether a legacy run used the formerly automatic fixture.
+Every valid POST creates a new run.
 
 ## 3. Read run status/report
 
@@ -125,13 +133,12 @@ is exposed.
 
 -   `GET /health/live`
 -   `GET /health/ready`
--   `POST /evals/run` (optional; admin-only)
--   CLI alternative:
-    `python -m agentic_worker.evaluation.run --dataset evals/cases.jsonl`
+-   Evaluation CLI: `python -m evals.evaluate` from the checkout root
 
 Readiness checks access to the incident, run, and trace tables and the local
 vector index; failure returns 503 without storage details. Liveness does
-not depend on storage. Evaluation routes and CLI are planned and are not runnable yet.
+not depend on storage. The evaluation CLI uses synthetic cases and local stores;
+there is no evaluation HTTP route.
 
 ## 7. HTTP status conventions
 
@@ -141,6 +148,7 @@ not depend on storage. Evaluation routes and CLI are planned and are not runnabl
 -   400: malformed request
 -   401/403: authentication/authorization failure when auth is enabled
 -   404: resource not found
+-   408: request body was not received within the configured total read deadline
 -   409: invalid state transition or stale approval plan
 -   422: schema validation failure
 -   429: rate limit

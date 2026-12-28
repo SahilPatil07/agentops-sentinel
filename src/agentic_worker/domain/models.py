@@ -63,6 +63,7 @@ class Contract(BaseModel):
 
 
 ToolName = Literal["query_logs", "query_metrics", "compare_deployments", "get_recent_incidents"]
+DemoScenario = Literal["extraction-host-change"]
 TraceStage = Literal["run", "intake", "retrieval", "diagnostics", "report", "validate"]
 TraceEventName = Literal[
     "run_started",
@@ -100,10 +101,12 @@ FailureCode = Literal[
 class RunRequest(Contract):
     mode: Literal["investigate"] = "investigate"
     max_tool_calls: int = Field(default=8, ge=1, le=16)
+    demo_scenario: DemoScenario | None = None
 
 
 class DiagnosticQuery(Contract):
     service: Service
+    demo_scenario: DemoScenario | None = None
 
 
 class ToolDefinition(Contract):
@@ -247,6 +250,7 @@ class RunRecord(Contract):
     created_at: datetime
     finished_at: datetime | None = None
     max_tool_calls: int
+    demo_scenario: DemoScenario | None = None
     tool_calls: int = 0
     steps: int = 0
     provider_name: str = "deterministic_mock"

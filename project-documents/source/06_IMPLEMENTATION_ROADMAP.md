@@ -75,6 +75,36 @@ bullets only for features actually implemented
 Exit gate: a reviewer can understand the problem, run the app, inspect
 tests, and verify evidence within five minutes.
 
+## Phase 8 --- Local reliability hardening
+
+First slice: limit the total time spent reading a request body. Return a
+correlated HTTP 408 for incomplete bodies, while retaining the existing
+size limit and disconnect handling. Cover stalled and slow streams,
+configuration validation, cancellation, and transport failures in tests.
+
+This is not a public-deployment security gate. Authentication, rate
+limits, request-header deadlines, and connection limits remain necessary
+before public exposure.
+
+## Phase 9 --- Document-ingestion triage focus
+
+First slice: require explicit selection of the fictional extraction-host-change
+diagnostic snapshot. Without selection, the offline mock requests evidence
+instead of attaching the snapshot to every incident for that service. Test and
+evaluate the two paths, document the intended users and limitations, and show
+replays of measured local results.
+
+Real diagnostic integrations, authenticated users, production data handling,
+and validation against real incidents remain future work.
+
+## Local workspace preview
+
+The browser workspace exercises the two fictional scenarios using the existing
+mock API and shows report evidence and trace events. It does not accept customer
+data or API keys. Hugging Face login, per-user key storage, PostgreSQL, and
+Hugging Face/OpenAI bring-your-own-key workflows remain unimplemented; a vault
+choice and user-isolation design are prerequisites.
+
 ## Suggested weekly plan
 
 Week 1: foundation + deterministic workflow\

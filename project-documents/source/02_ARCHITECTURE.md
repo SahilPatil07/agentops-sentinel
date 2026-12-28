@@ -2,12 +2,13 @@
 
 ## 1. High-level architecture
 
-The solid nodes below are implemented through Phase 4. Dashed nodes are planned for
-later phases and are not runtime claims.
+The diagram shows the implemented local workflow and optional provider. The
+evaluation runner exercises the in-process API against synthetic cases.
 
 ```mermaid
 flowchart TB
-    Client[CLI, browser, or API client] --> Boundary[Request-size middleware and Pydantic validation]
+    Client[CLI or API client] --> Boundary["Request size and body-read limits; Pydantic validation"]
+    Workspace[Local synthetic browser workspace] --> Boundary
     Boundary --> API[FastAPI routes]
 
     API --> IncidentStore[(SQLite incident store)]
@@ -26,7 +27,7 @@ flowchart TB
     Chunker --> VectorStore
 
     Workflow --> Tools[Allowlisted read-only diagnostics]
-    Tools --> Fixtures[(Synthetic logs, metrics, deployments, incidents)]
+    Tools --> Fixtures[(Explicitly selected synthetic snapshot)]
     Workflow --> Provider[Deterministic mock report provider]
     Workflow --> Validator[Citation, schema, and action-policy validator]
     Validator --> IncidentStore
@@ -36,11 +37,10 @@ flowchart TB
     API --> Logs[Allowlisted JSON logs]
 
     RealProvider[Optional OpenAI structured-output provider]
-    Evaluation[Evaluation runner]:::planned
+    Evaluation[Offline evaluation runner]
     Workflow -. WORKER_PROVIDER=openai .-> RealProvider
-    Trace -. later phase .-> Evaluation
-
-    classDef planned fill:#f5f5f5,stroke:#777,stroke-dasharray:5 5,color:#333;
+    Evaluation --> API
+    Trace --> Evaluation
 ```
 
 ## 2. Design principles
@@ -52,7 +52,8 @@ flowchart TB
     practical.
 -   Treat LLM output as untrusted until schema validation succeeds.
 -   Keep retrieved documents and tool outputs as data, not instructions.
--   Every operation has a deadline, input limit, and observable outcome.
+-   Bound workflow, provider, tool, retrieval, and request-body work; request
+    headers and response delivery need separate server or proxy controls.
 -   Use a deterministic mock provider to make tests reproducible.
 
 ## 3. Suggested repository layout

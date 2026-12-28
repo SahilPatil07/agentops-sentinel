@@ -32,6 +32,7 @@ PAYLOAD = {
     "service": "document-ingestion",
     "severity": "high",
 }
+DEMO_RUN = {"demo_scenario": "extraction-host-change"}
 
 
 class FaultyProvider(MockProvider):
@@ -134,7 +135,7 @@ def failure_case(
         service.tools = tools
     with TestClient(application) as client:
         incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
-        response = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={})
+        response = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN)
         assert response.status_code == 200
         run = RunRecord.model_validate_json(response.text)
         path = f"/api/v1/runs/{run.run_id}"
@@ -175,7 +176,7 @@ def test_retryable_provider_error_recovers_and_records_usage() -> None:
     service.provider = provider
     with TestClient(application) as client:
         incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
-        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN).json()
         trace = client.get(f"/api/v1/runs/{run['run_id']}/trace").json()
 
     assert run["status"] == "succeeded"
@@ -205,7 +206,7 @@ def test_retrieval_failure_stops_investigation(
     service.knowledge = cast(Any, FaultyKnowledge(fault))
     with TestClient(application) as client:
         incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
-        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN).json()
         assert run["status"] == "degraded"
         assert run["error_code"] == (
             "retrieval_timeout" if fault == "timeout" else "retrieval_failed"
@@ -236,7 +237,7 @@ def test_transient_tool_timeout_is_retried_within_budget() -> None:
     service.tools = tools
     with TestClient(application) as client:
         incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
-        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN).json()
         assert run["status"] == "succeeded"
         assert run["tool_calls"] == 5
         assert tools.calls == 5
@@ -303,7 +304,9 @@ def test_offline_injection_does_not_change_the_report(monkeypatch: pytest.Monkey
             incident = client.post(
                 "/api/v1/incidents", json={**PAYLOAD, "description": description}
             ).json()
-            run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+            run = client.post(
+                f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN
+            ).json()
             assert run["status"] == "succeeded", run
             path = f"/api/v1/runs/{run['run_id']}"
             report: dict[str, object] = client.get(f"{path}/report").json()
@@ -336,7 +339,7 @@ def test_retrieved_instructions_remain_untrusted_data() -> None:
     settings = Settings(_env_file=None, retrieval_top_k=8, retrieval_min_score=0)
     with TestClient(create_app(settings)) as client:
         incident = client.post("/api/v1/incidents", json=PAYLOAD).json()
-        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json={}).json()
+        run = client.post(f"/api/v1/incidents/{incident['incident_id']}/runs", json=DEMO_RUN).json()
         report = client.get(f"/api/v1/runs/{run['run_id']}/report").json()
 
         retrieved_text = " ".join(

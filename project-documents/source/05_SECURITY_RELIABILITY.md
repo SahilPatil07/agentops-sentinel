@@ -23,6 +23,8 @@ approval reuse - misleading claims that an action succeeded
 -   Separate system policy from retrieved context.
 -   Limit tool output size and redact sensitive fields.
 -   Add request-size limits and rate limiting for public deployments.
+-   Bound total request-body read time; use server/proxy controls for headers
+    and connection limits before public exposure.
 -   Use authentication before exposing approval or knowledge mutation
     endpoints outside localhost.
 -   Pin dependencies and run vulnerability checks.

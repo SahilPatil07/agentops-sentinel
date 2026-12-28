@@ -8,6 +8,7 @@ from langsmith import tracing_context
 from pydantic import ValidationError
 
 from agentic_worker.config import Settings
+from agentic_worker.domain.errors import ErrorCode, WorkerError
 from agentic_worker.domain.models import (
     DiagnosticQuery,
     FailureCode,
@@ -117,10 +118,13 @@ class InvestigationService:
 
     async def investigate(self, incident_id: str, request: RunRequest) -> RunRecord:
         incident = await asyncio.to_thread(self.store.get_incident, incident_id)
+        if request.demo_scenario is not None and incident.service != "document-ingestion":
+            raise WorkerError(ErrorCode.INVALID_REQUEST)
         run = await asyncio.to_thread(
             self.store.create_run,
             incident_id,
             min(request.max_tool_calls, self.settings.max_tool_calls),
+            request.demo_scenario,
         )
         execution = RunExecution(self, run)
         return await execution.execute(incident)
@@ -178,7 +182,9 @@ class RunExecution:
         await self.step("diagnostics")
         observations: list[Observation] = []
         for name in TOOL_NAMES:
-            query = DiagnosticQuery(service=state["incident"].service)
+            query = DiagnosticQuery(
+                service=state["incident"].service, demo_scenario=self.run.demo_scenario
+            )
             fingerprint = f"{name}:{query.model_dump_json()}"
             if fingerprint in self.tool_fingerprints:
                 raise RunFailure("duplicate_tool_call", RunStatus.BLOCKED)

@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_worker.config import Settings
 from agentic_worker.domain.models import (
+    DemoScenario,
     DiagnosticQuery,
     IncidentRecord,
     IncidentReport,
@@ -63,6 +64,7 @@ class Case(BaseModel):
     scenario: Literal["normal", "outage", "timeout", "citation", "conflict"] = "normal"
     error: str | None = None
     budget: int = Field(default=8, ge=1, le=8)
+    demo_scenario: DemoScenario | None = None
     fact: str = ""
     sources: list[str] = Field(default_factory=list)
 
@@ -85,7 +87,8 @@ def evaluate(client: TestClient, case: Case) -> dict[str, object]:
     start = perf_counter()
     run = (
         client.post(
-            f"{api}/incidents/{incident['incident_id']}/runs", json={"max_tool_calls": case.budget}
+            f"{api}/incidents/{incident['incident_id']}/runs",
+            json={"max_tool_calls": case.budget, "demo_scenario": case.demo_scenario},
         )
         .raise_for_status()
         .json()
@@ -95,6 +98,7 @@ def evaluate(client: TestClient, case: Case) -> dict[str, object]:
     trace = client.get(f"{path}/trace?limit=100").raise_for_status().json()
     checks = {
         "status": run["status"] == case.expected,
+        "snapshot_selection": run["demo_scenario"] == case.demo_scenario,
         "budget": run["tool_calls"] <= case.budget,
         "redacted": "TRACE_CANARY_471" not in json.dumps(trace),
     }
@@ -186,6 +190,12 @@ def main(output: Path = Path("reports")) -> int:
     }
     metadata = {
         "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),  # noqa: S603, S607
+        "working_tree_dirty": bool(
+            subprocess.check_output(  # noqa: S603
+                ["git", "status", "--porcelain", "--untracked-files=normal"],  # noqa: S607
+                text=True,
+            ).strip()
+        ),
         "dataset_sha256": sha256(dataset).hexdigest(),
         "provider": "deterministic_mock",
         "python": platform.python_version(),
@@ -210,6 +220,9 @@ def main(output: Path = Path("reports")) -> int:
     base.with_suffix(".md").write_text(
         f"# Offline mock evaluation\n\n{passed}/{len(rows)} cases passed. "
         f"Median {summary['median_ms']:.1f} ms; p95 {summary['p95_ms']:.1f} ms.\n\n"
+        f"Provider: {metadata['provider']}; commit: {metadata['commit']}; "
+        f"working tree dirty: {metadata['working_tree_dirty']}; "
+        f"dataset SHA-256: {metadata['dataset_sha256']}.\n\n"
         + "\n".join(f"- {row['case']}: {row['status']} (pass: {row['passed']})" for row in rows)
         + f"\n\n[Configuration, checks and latency breakdown]({base.name}.json)\n",
         encoding="utf-8",

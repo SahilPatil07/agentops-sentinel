@@ -40,5 +40,7 @@ class DiagnosticTools:
         return [
             item
             for item in self._snapshot
-            if item.tool_name == name and item.service == query.service
+            if query.demo_scenario == "extraction-host-change"
+            and item.tool_name == name
+            and item.service == query.service
         ]

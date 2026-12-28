@@ -38,6 +38,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "agentic_worker.tools" = ["seed_data.json"]
+"agentic_worker" = ["web/*.html", "web/*.css", "web/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
