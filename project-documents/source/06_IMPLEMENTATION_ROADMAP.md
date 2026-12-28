@@ -97,6 +97,14 @@ replays of measured local results.
 Real diagnostic integrations, authenticated users, production data handling,
 and validation against real incidents remain future work.
 
+## Local workspace preview
+
+The browser workspace exercises the two fictional scenarios using the existing
+mock API and shows report evidence and trace events. It does not accept customer
+data or API keys. Hugging Face login, per-user key storage, PostgreSQL, and
+Hugging Face/OpenAI bring-your-own-key workflows remain unimplemented; a vault
+choice and user-isolation design are prerequisites.
+
 ## Suggested weekly plan
 
 Week 1: foundation + deterministic workflow\

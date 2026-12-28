@@ -7,7 +7,8 @@ evaluation runner exercises the in-process API against synthetic cases.
 
 ```mermaid
 flowchart TB
-    Client[CLI, browser, or API client] --> Boundary["Request size and body-read limits; Pydantic validation"]
+    Client[CLI or API client] --> Boundary["Request size and body-read limits; Pydantic validation"]
+    Workspace[Local synthetic browser workspace] --> Boundary
     Boundary --> API[FastAPI routes]
 
     API --> IncidentStore[(SQLite incident store)]

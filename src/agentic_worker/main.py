@@ -4,7 +4,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from agentic_worker.actions.service import ActionService
@@ -68,6 +69,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(run_routes(service))
     application.include_router(action_routes(actions))
     application.include_router(knowledge_routes(knowledge))
+    web_directory = Path(__file__).parent / "web"
+    application.mount("/workspace-assets", StaticFiles(directory=web_directory), name="workspace")
+
+    @application.get("/", include_in_schema=False)
+    async def workspace() -> FileResponse:
+        return FileResponse(web_directory / "index.html")
+
+    @application.get("/api/v1/preview")
+    async def preview_status() -> dict[str, bool]:
+        return {"available": configuration.provider == "mock"}
 
     def error_response(
         request: Request, code: ErrorCode, message: str, status_code: int

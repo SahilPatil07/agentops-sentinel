@@ -46,7 +46,8 @@ modify infrastructure or data.
 
 The following are original MVP goals, not a list of completed features.
 The current retrieval corpus is Markdown-only and uses a lexical hashing
-baseline; PDF support, hybrid search, and a dedicated UI are not implemented.
+baseline; PDF support and hybrid search are not implemented. The browser
+workspace supports only fixed synthetic scenarios, not customer data.
 
 -   Incident intake with typed schema and validation.
 -   RAG over a small corpus of Markdown/PDF/text runbooks and past

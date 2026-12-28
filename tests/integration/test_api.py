@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from starlette.types import Message, Receive, Scope, Send
 
 from agentic_worker.api.middleware import RequestBoundaryMiddleware
@@ -11,6 +12,27 @@ from agentic_worker.config import Settings
 from agentic_worker.domain.errors import ErrorCode, WorkerError
 from agentic_worker.domain.models import IncidentCreate
 from agentic_worker.main import create_app
+
+
+def test_local_workspace_and_assets_are_served() -> None:
+    with TestClient(create_app(Settings(_env_file=None))) as client:
+        page = client.get("/")
+        assert page.status_code == 200
+        assert "text/html" in page.headers["content-type"]
+        assert "Synthetic data only" in page.text
+        for asset in ("workspace.css", "workspace.js"):
+            assert client.get(f"/workspace-assets/{asset}").status_code == 200
+        assert client.get("/api/v1/preview").json() == {"available": True}
+
+
+def test_workspace_disables_preview_for_external_provider() -> None:
+    settings = Settings(
+        _env_file=None, provider="openai", openai_api_key=SecretStr("test-key-not-real")
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/api/v1/preview")
+        assert response.json() == {"available": False}
+        assert "test-key-not-real" not in response.text
 
 
 def test_health_during_lifespan() -> None:

@@ -68,8 +68,8 @@ plan-versioned approvals, and idempotent simulated remediation.
 
 This is a simulation over fixed diagnostics and an eight-document synthetic
 corpus, not a general incident diagnosis system. The hashing retriever is a
-reproducible lexical RAG baseline, not semantic understanding. Production action
-execution and a dashboard are not implemented.
+reproducible lexical RAG baseline, not semantic understanding. The local web
+workspace is a synthetic-only preview; production action execution is not implemented.
 
 ### Optional OpenAI provider
 
@@ -121,8 +121,9 @@ and `make down`. In a configured Python development environment, `make test`
 and `make evaluate` run the offline suite and evaluation. Make is not required.
 
 **Docker quickstart (no model key):** From a clean checkout with Docker Compose
-v2 installed, run `docker compose up --build --wait`. Open
-<http://127.0.0.1:8000/docs>, or run `.\scripts\demo.ps1` in PowerShell to
+v2 installed, run `docker compose up --build --wait`. Open the
+[local workspace](http://127.0.0.1:8000/), the
+[API documentation](http://127.0.0.1:8000/docs), or run `.\scripts\demo.ps1` in PowerShell to
 submit a synthetic incident and print its cited report. A successful demo
 returns a deployment-related hypothesis, diagnostic and runbook citations,
 and an unexecuted recommendation. The service binds to loopback; a named volume
@@ -150,6 +151,13 @@ Stop with Ctrl+C. Use a different `--port` if 8000 is occupied. Interactive API
 documentation is at http://127.0.0.1:8000/docs and the schema at
 http://127.0.0.1:8000/openapi.json. If using another port, pass it to the demo:
 `.\scripts\demo.ps1 -BaseUrl http://127.0.0.1:8001`.
+
+Open http://127.0.0.1:8000/ for the local web workspace. Choose **Extraction
+outage** to explicitly use the fictional diagnostic snapshot, or **Missing
+evidence** to see the abstention path. Expand a source to inspect its diagnostic
+summary or runbook excerpt. The workspace uses the existing API and deterministic
+mock; it disables its run button when an external provider is configured.
+It does not accept or store user API keys or customer incident data.
 
 The default settings work without a `.env` file. Optional values are documented in
 [.env.example](.env.example). Do not put secrets in that example or commit a real
@@ -284,6 +292,8 @@ POST creates a new run; there is no background job queue or idempotency key yet.
 
 | Endpoint | Result |
 | --- | --- |
+| `GET /` | Local synthetic investigation workspace |
+| `GET /api/v1/preview` | Whether the mock-only workspace can run |
 | `GET /api/v1/health/live` | 200, `{"status":"alive"}` |
 | `GET /api/v1/health/ready` | 200, `{"status":"ready"}` after startup |
 | `POST /api/v1/incidents` | 201, persisted incident with its stable ID |
@@ -452,6 +462,9 @@ or production deployment configuration yet. The approval API accepts a reviewer 
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
+Hugging Face sign-in, user-owned provider keys, a per-user secrets vault,
+PostgreSQL, and isolated customer data are not implemented. Do not enter real
+credentials or sensitive incident data into this preview.
 
 If startup fails, verify the interpreter, run `pip check`, and check `.env` keys.
 If imports fail, reinstall the editable package from the repository root. If
