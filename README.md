@@ -5,6 +5,14 @@ complete but extraction fails. It assembles **synthetic** diagnostics and
 runbook citations into a reviewable report, or asks for more evidence.
 It is not a production incident-response service.
 
+[Run locally](#local-setup) · [API walkthrough](#try-an-investigation) · [Evaluation results](evidence/offline.json)
+
+![Extraction outage investigation with a cited hypothesis, expanded diagnostic and run timeline](evidence/known.png)
+
+**Same incident, different evidence.** [See the workspace without diagnostics](evidence/missing.png).
+The same two knowledge sources are available, but without the four diagnostic
+records the mock asks for evidence instead of recommending a change.
+
 ## Who Is It For?
 
 - **On-call and support engineers:** rehearse an extraction-service outage and
@@ -38,11 +46,11 @@ To reproduce, follow [Try An Investigation](#try-an-investigation). Treat
 ![Rendered replay of nine passing offline evaluation cases, including no-snapshot abstention, conflicting sources, and injected failures.](evaluation.gif)
 
 Measured locally on Windows with Python 3.14.6 and the deterministic mock:
-**9/9 case rubrics passed**. The run used an uncommitted working tree based on
-`ba4ff4f`; it was not run against that commit alone. Dataset SHA-256:
-`639f768149439d3443d78a264ba8a64589207f7b56863e190496939603816298`.
-The generated [JSON and Markdown reports](#validation) record the actual commit,
-dirty state, dataset hash, settings, and individual checks.
+**9/9 case rubrics passed** on a clean checkout of [fb0155b](https://github.com/SahilPatil07/agentops-sentinel/commit/fb0155b32a80d8264cc6a88fce9b01982805fe9a).
+The [raw results](evidence/offline.json) include the dataset hash, configuration
+and per-case checks. Median run latency was 135.8 ms; p95 was 159.8 ms
+(the slowest of nine runs). These are local timings, not a service guarantee.
+The offline test suite passed 109 tests; the optional live provider test was skipped.
 
 | Input or injected fault | Observed outcome |
 | --- | --- |
@@ -133,8 +141,7 @@ fails, check `docker compose logs worker` and whether port 8000 is in use.
 Requirements: Python 3.12+ and internet access for the initial dependency install.
 No GPU, LLM credentials, Docker, or corporate model access is required by default.
 The local verification environment is Windows with Python 3.14.6. CI is configured
-for Python 3.12 and 3.14 on Windows and Linux. Phase 4 local verification:
-88 offline tests passed; the opt-in live provider test was skipped.
+for Python 3.12 and 3.14 on Windows and Linux.
 
 Run from the repository root in PowerShell with Python 3.12+ on your PATH.
 An existing project `.venv` can be reused.
