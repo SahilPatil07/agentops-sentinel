@@ -106,8 +106,9 @@ data or API keys.
 ## Phase 10 --- Private workspace pilot
 
 Optional Hugging Face login scopes incidents and run history to an account.
-Verify live OAuth and PostgreSQL, add versioned migrations and shared sessions
-before scaling. Saved provider keys require a separate vault decision.
+Startup applies versioned schema upgrades and completed sessions persist in
+the database. Verify live OAuth and PostgreSQL, externalize pending login flows
+and coordinate run recovery before scaling. Saved keys require a vault decision.
 
 ## Suggested weekly plan
 

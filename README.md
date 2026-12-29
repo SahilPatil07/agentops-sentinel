@@ -130,15 +130,20 @@ and `WORKER_WORKSPACE_ORIGIN` (the exact HTTPS origin without trailing slash).
 Keep the mock provider and disable access logs including proxy query logging.
 Both settings absent means unauthenticated local mode: never expose that mode.
 Open the app directly, not embedded. **My runs** lists your latest 25 traces
-and offers sign-out. Sessions expire after one hour or process restart.
+and offers sign-out. Sessions survive restarts on durable storage and expire
+after one hour or logout. Only a digest of the session cookie is stored with
+the account ID, username and expiry. Expired rows are pruned on successful login.
+Pending OAuth callbacks remain process-local; restart sign-in after a restart.
 
 SQLite remains the default. For an experimental fresh PostgreSQL database,
 install `python -m pip install -e ".[workspaces]"` and supply
 `WORKER_POSTGRES_URL` as a server secret using `postgresql+psycopg://` with
 verified TLS. The optional driver is not bundled in the default Docker image.
 Startup adds an incident ownership table; legacy records stay local-only.
-Do not share a database between workers. No SQLite transfer or versioned
-migration runner is provided. Use synthetic data only.
+Do not share a database between workers. Back up before upgrading. Startup
+records the existing schema as revision 1 and adds workspace sessions at
+revision 2. Unknown or skipped revisions stop startup. Restore a backup to
+roll back; SQLite-to-PostgreSQL transfer is not included. Use synthetic data only.
 
 The `workspace-postgres` CI job runs the same OAuth and account-isolation
 checks on SQLite and a fresh PostgreSQL 16 service. OAuth responses are mocked.
@@ -233,7 +238,7 @@ from the working directory. Parent directories must already exist. Run only one
 application process against these SQLite stores: startup marks unfinished runs
 as `failed` with `error_code: interrupted`. Recovery is not a distributed worker protocol.
 SQLite foreign keys are enforced, and each connection has a five-second lock
-wait timeout. No schema migration tooling is provided yet.
+wait timeout. Schema upgrades run automatically at startup.
 
 Only use synthetic inputs. Incident descriptions and submitted evidence labels
 are stored in the local, unencrypted database, even though they are excluded from

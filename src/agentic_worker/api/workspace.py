@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import secrets
@@ -23,7 +24,6 @@ def install_workspace(app: FastAPI, settings: Settings, store: Store) -> None:
     import httpx
 
     callback = origin + "/auth/callback"
-    sessions: dict[str, tuple[float, str, str]] = {}
     flows: dict[str, tuple[float, str, str]] = {}
 
     @app.middleware("http")
@@ -31,15 +31,15 @@ def install_workspace(app: FastAPI, settings: Settings, store: Store) -> None:
         path = request.url.path
         if path in {"/auth/login", "/auth/callback", "/api/v1/health/live", "/api/v1/health/ready"}:
             return await call_next(request)
-        session = sessions.get(request.cookies.get(COOKIE, ""))
-        if not session or session[0] <= monotonic():
+        session = await asyncio.to_thread(store.login_identity, request.cookies.get(COOKIE, ""))
+        if not session:
             if path == "/":
                 return RedirectResponse("/auth/login", 303)
             return JSONResponse({"message": "Sign in required."}, 401)
         if request.method not in {"GET", "HEAD"} and request.headers.get("origin") != origin:
             return JSONResponse({"message": "Invalid origin."}, 403)
-        request.state.username = session[2]
-        token = principal.set(session[1])
+        request.state.username = session[1]
+        token = principal.set(session[0])
         try:
             response = await call_next(request)
             response.headers["Cache-Control"] = "no-store"
@@ -50,11 +50,11 @@ def install_workspace(app: FastAPI, settings: Settings, store: Store) -> None:
     @app.get("/auth/login")
     async def login() -> RedirectResponse:
         now = monotonic()
-        for registry in (flows, sessions):
-            for key, entry in list(registry.items()):
-                if entry[0] <= now:
-                    del registry[key]
-        if len(flows) + len(sessions) >= 2048:
+        for key, entry in list(flows.items()):
+            if entry[0] <= now:
+                del flows[key]
+        active = await asyncio.to_thread(store.active_logins)
+        if len(flows) + active >= 2048:
             raise HTTPException(503)
         state, verifier, browser = (secrets.token_urlsafe(48) for _ in range(3))
         flows[browser] = (now + 300, state, verifier)
@@ -105,8 +105,9 @@ def install_workspace(app: FastAPI, settings: Settings, store: Store) -> None:
         if not all(isinstance(v, str) and v.strip() and len(v) <= 96 for v in (subject, name)):
             raise HTTPException(502)
         key = secrets.token_urlsafe(48)
-        sessions.pop(request.cookies.get(COOKIE, ""), None)
-        sessions[key] = (monotonic() + 3600, "hf:" + subject, name)
+        await asyncio.to_thread(
+            store.save_login, request.cookies.get(COOKIE, ""), key, "hf:" + subject, name
+        )
         response = RedirectResponse("/", 303, headers={"Referrer-Policy": "no-referrer"})
         response.delete_cookie(FLOW, secure=True, httponly=True)
         response.set_cookie(COOKIE, key, max_age=3600, secure=True, httponly=True)
@@ -118,7 +119,7 @@ def install_workspace(app: FastAPI, settings: Settings, store: Store) -> None:
 
     @app.post("/auth/logout")
     async def logout(request: Request) -> Response:
-        sessions.pop(request.cookies[COOKIE], None)
+        await asyncio.to_thread(store.revoke, request.cookies[COOKIE])
         response = Response(status_code=204)
         response.delete_cookie(COOKIE, secure=True, httponly=True)
         return response

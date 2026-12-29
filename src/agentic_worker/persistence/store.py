@@ -1,10 +1,24 @@
 import sqlite3
 from contextvars import ContextVar
 from datetime import UTC, datetime
+from hashlib import sha256
+from time import time
 from typing import Literal
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import JSON, URL, ForeignKey, String, Text, cast, create_engine, func, select
+from sqlalchemy import (
+    JSON,
+    URL,
+    BigInteger,
+    ForeignKey,
+    String,
+    Text,
+    cast,
+    create_engine,
+    delete,
+    func,
+    select,
+)
 from sqlalchemy.event import listen
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -88,6 +102,19 @@ def enable_foreign_keys(connection: sqlite3.Connection, _record: ConnectionPoolE
     connection.execute("PRAGMA foreign_keys = ON").close()
 
 
+class Revision(Base):
+    __tablename__ = "schema_revisions"
+    version: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+
+
+class Login(Base):
+    __tablename__ = "workspace_sessions"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(260))
+    username: Mapped[str] = mapped_column(String(96))
+    expires: Mapped[int] = mapped_column(BigInteger, index=True)
+
+
 class Store:
     def __init__(self, database_path: str, postgres: str | None = None) -> None:
         if postgres:
@@ -100,8 +127,63 @@ class Store:
         )
         listen(self.engine, "connect", enable_foreign_keys)
 
+    def migrate(self) -> None:
+        revisions = (
+            (IncidentRow, Ownership, RunRow, TraceRow, ApprovalRow, ActionExecutionRow),
+            (Login,),
+        )
+        with self.engine.begin() as connection:
+            ledger = Base.metadata.tables[Revision.__tablename__]
+            ledger.create(connection, checkfirst=True)
+            applied = list(connection.scalars(select(Revision.version).order_by(Revision.version)))
+            if applied != list(range(1, len(applied) + 1)) or len(applied) > len(revisions):
+                raise RuntimeError("Unsupported database revision history")
+            for version, models in enumerate(revisions, 1):
+                if version > len(applied):
+                    for model in models:
+                        Base.metadata.tables[model.__tablename__].create(
+                            connection, checkfirst=True
+                        )
+                    connection.execute(ledger.insert().values(version=version))
+
+    def login_identity(self, key: str) -> tuple[str, str] | None:
+        if not key:
+            return None
+        with Session(self.engine) as db:
+            entry = db.get(Login, sha256(key.encode()).hexdigest())
+            if entry is None or entry.expires <= time():
+                return None
+            return entry.subject, entry.username
+
+    def revoke(self, key: str) -> None:
+        with Session(self.engine) as db, db.begin():
+            db.execute(delete(Login).where(Login.digest == sha256(key.encode()).hexdigest()))
+
+    def save_login(self, old: str, key: str, subject: str, username: str) -> None:
+        with Session(self.engine) as db, db.begin():
+            db.execute(
+                delete(Login).where(
+                    (Login.expires <= time()) | (Login.digest == sha256(old.encode()).hexdigest())
+                )
+            )
+            db.add(
+                Login(
+                    digest=sha256(key.encode()).hexdigest(),
+                    subject=subject,
+                    username=username,
+                    expires=int(time()) + 3600,
+                )
+            )
+
+    def active_logins(self) -> int:
+        with Session(self.engine) as db:
+            return (
+                db.scalar(select(func.count()).select_from(Login).where(Login.expires > time()))
+                or 0
+            )
+
     def initialize(self) -> None:
-        Base.metadata.create_all(self.engine)
+        self.migrate()
         with Session(self.engine) as session, session.begin():
             for row in session.scalars(select(RunRow).where(RunRow.status == "running")):
                 record = RunRecord.model_validate_json(row.payload)
@@ -147,6 +229,7 @@ class Store:
             with Session(self.engine) as session:
                 session.execute(select(IncidentRow.incident_id).limit(1))
                 session.execute(select(Ownership.subject).limit(1))
+                session.execute(select(Login.digest).limit(1))
                 session.execute(select(RunRow.run_id).limit(1))
                 session.execute(select(TraceRow.run_id).limit(1))
                 session.execute(select(ApprovalRow.approval_id).limit(1))
