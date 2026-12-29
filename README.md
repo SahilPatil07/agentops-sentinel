@@ -140,6 +140,13 @@ Startup adds an incident ownership table; legacy records stay local-only.
 Do not share a database between workers. No SQLite transfer or versioned
 migration runner is provided. Use synthetic data only.
 
+The `workspace-postgres` CI job runs the same OAuth and account-isolation
+checks on SQLite and a fresh PostgreSQL 16 service. OAuth responses are mocked.
+Never point `CI_POSTGRES` at an existing database: startup creates tables and
+recovers unfinished runs. For a live check, open the private HTTPS origin,
+sign in, run both scenarios and verify **My runs** lists the newest first.
+Sign out and confirm a second account cannot see the first account's runs.
+
 ## Local Setup
 
 Optional GNU Make shortcuts: `make up`, `make demo` (requires PowerShell 7),
