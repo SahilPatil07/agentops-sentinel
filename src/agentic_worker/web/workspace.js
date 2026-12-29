@@ -235,6 +235,41 @@ async function checkAvailability() {
       return;
     }
     if (health.status !== "ready") throw new Error("The local application is not ready.");
+    if (preview.authenticated) {
+      const account = document.querySelector("#account");
+      const profile = await request("/auth/me");
+      document.querySelector("#profile").textContent = `@${profile.username}`;
+      account.hidden = false;
+      account.onclick = async () => {
+        try {
+          const runs = await request("/api/v1/history");
+          document.querySelector("#runs").replaceChildren(...runs.map(run => {
+            const item = document.createElement("li");
+            const link = document.createElement("a");
+            link.href = `/api/v1/runs/${encodeURIComponent(run.run_id)}/trace`;
+            link.textContent = `${new Date(run.created_at).toLocaleString()} · ${run.status}`;
+            item.append(link);
+            return item;
+          }));
+          document.querySelector("#history").showModal();
+        } catch (error) {
+          elements.feedback.textContent = error.message;
+        }
+      };
+      document.querySelector("#logout").onclick = async () => {
+        try {
+          const result = await fetch("/auth/logout", {method: "POST"});
+          if (!result.ok) throw new Error("Sign out failed.");
+          const login = document.createElement("a");
+          login.href = "/";
+          login.textContent = "Signed out. Sign in again";
+          document.body.replaceChildren(login);
+        } catch (error) {
+          document.querySelector("#history").close();
+          elements.feedback.textContent = error.message;
+        }
+      };
+    }
     available = true;
     setRunning(false);
   } catch (error) {

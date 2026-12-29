@@ -1,9 +1,10 @@
 import sqlite3
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import URL, ForeignKey, String, Text, create_engine, select
+from sqlalchemy import JSON, URL, ForeignKey, String, Text, cast, create_engine, func, select
 from sqlalchemy.event import listen
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -33,6 +34,15 @@ class IncidentRow(Base):
 
     incident_id: Mapped[str] = mapped_column(String(40), primary_key=True)
     payload: Mapped[str] = mapped_column(Text)
+
+
+principal: ContextVar[str | None] = ContextVar("principal", default=None)
+
+
+class Ownership(Base):
+    __tablename__ = "incident_owners"
+    incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.incident_id"), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(260), index=True)
 
 
 class RunRow(Base):
@@ -79,7 +89,10 @@ def enable_foreign_keys(connection: sqlite3.Connection, _record: ConnectionPoolE
 
 
 class Store:
-    def __init__(self, database_path: str) -> None:
+    def __init__(self, database_path: str, postgres: str | None = None) -> None:
+        if postgres:
+            self.engine = create_engine(postgres, pool_pre_ping=True)
+            return
         self.engine = create_engine(
             URL.create("sqlite+pysqlite", database=database_path),
             connect_args={"check_same_thread": False, "timeout": 5},
@@ -133,6 +146,7 @@ class Store:
         try:
             with Session(self.engine) as session:
                 session.execute(select(IncidentRow.incident_id).limit(1))
+                session.execute(select(Ownership.subject).limit(1))
                 session.execute(select(RunRow.run_id).limit(1))
                 session.execute(select(TraceRow.run_id).limit(1))
                 session.execute(select(ApprovalRow.approval_id).limit(1))
@@ -151,12 +165,32 @@ class Store:
             session.add(
                 IncidentRow(incident_id=record.incident_id, payload=record.model_dump_json())
             )
+            if subject := principal.get():
+                session.flush()
+                session.add(Ownership(incident_id=record.incident_id, subject=subject))
         return record
+
+    def history(self, limit: int) -> list[RunRecord]:
+        created = (
+            func.json_extract(RunRow.payload, "$.created_at")
+            if self.engine.dialect.name == "sqlite"
+            else cast(RunRow.payload, JSON)["created_at"].as_string()
+        )
+        with Session(self.engine) as session:
+            rows = session.scalars(
+                select(RunRow)
+                .outerjoin(Ownership, Ownership.incident_id == RunRow.incident_id)
+                .where(Ownership.subject == principal.get())
+                .order_by(created.desc(), RunRow.run_id)
+                .limit(limit)
+            )
+            return [RunRecord.model_validate_json(row.payload) for row in rows]
 
     def get_incident(self, incident_id: str) -> IncidentRecord:
         with Session(self.engine) as session:
             row = session.get(IncidentRow, incident_id)
-            if row is None:
+            owner = session.get(Ownership, incident_id)
+            if row is None or (owner.subject if owner else None) != principal.get():
                 raise WorkerError(ErrorCode.NOT_FOUND)
             return IncidentRecord.model_validate_json(row.payload)
 
@@ -188,6 +222,7 @@ class Store:
             row = session.get(RunRow, run_id)
             if row is None:
                 raise WorkerError(ErrorCode.NOT_FOUND)
+            self.get_incident(row.incident_id)
             return RunRecord.model_validate_json(row.payload)
 
     def append_trace(self, event: TraceEvent) -> None:
@@ -219,6 +254,7 @@ class Store:
             )
 
     def get_report(self, run_id: str) -> IncidentReport:
+        self.get_run(run_id)
         with Session(self.engine) as session:
             row = session.get(RunRow, run_id)
             if row is None:
@@ -250,7 +286,7 @@ class Store:
             approval_id=f"approval_{uuid4().hex}",
             run_id=run_id,
             action_id=action_id,
-            reviewer=request.reviewer,
+            reviewer=principal.get() or request.reviewer,
             plan_version=request.plan_version,
             decision=decision,
             created_at=datetime.now(UTC),

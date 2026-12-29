@@ -15,6 +15,7 @@ from agentic_worker.api.routes_incidents import incident_routes
 from agentic_worker.api.routes_knowledge import knowledge_routes
 from agentic_worker.api.routes_runs import run_routes
 from agentic_worker.api.schemas import ErrorResponse, HealthResponse
+from agentic_worker.api.workspace import install_workspace
 from agentic_worker.config import Settings
 from agentic_worker.domain.errors import ErrorCode, WorkerError
 from agentic_worker.llm.factory import build_provider
@@ -28,7 +29,10 @@ from agentic_worker.tools.diagnostics import DiagnosticTools
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configuration = settings if settings is not None else Settings()
-    store = Store(configuration.database_path)
+    store = Store(
+        configuration.database_path,
+        configuration.postgres_url.get_secret_value() if configuration.postgres_url else None,
+    )
     knowledge = KnowledgeIndex(configuration.vector_store_path)
     service = InvestigationService(
         store, configuration, build_provider(configuration), DiagnosticTools(), knowledge
@@ -64,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.investigations = service
     application.state.actions = actions
     application.state.knowledge = knowledge
+    install_workspace(application, configuration, store)
     application.add_middleware(RequestBoundaryMiddleware, settings=configuration)
     application.include_router(incident_routes(store))
     application.include_router(run_routes(service))
@@ -78,6 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/api/v1/preview")
     async def preview_status() -> dict[str, bool]:
+        if configuration.workspace_origin:
+            return {"available": True, "authenticated": True}
         return {"available": configuration.provider == "mock"}
 
     def error_response(

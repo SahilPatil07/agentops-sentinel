@@ -101,9 +101,13 @@ and validation against real incidents remain future work.
 
 The browser workspace exercises the two fictional scenarios using the existing
 mock API and shows report evidence and trace events. It does not accept customer
-data or API keys. Hugging Face login, per-user key storage, PostgreSQL, and
-Hugging Face/OpenAI bring-your-own-key workflows remain unimplemented; a vault
-choice and user-isolation design are prerequisites.
+data or API keys.
+
+## Phase 10 --- Private workspace pilot
+
+Optional Hugging Face login scopes incidents and run history to an account.
+Verify live OAuth and PostgreSQL, add versioned migrations and shared sessions
+before scaling. Saved provider keys require a separate vault decision.
 
 ## Suggested weekly plan
 

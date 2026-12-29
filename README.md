@@ -22,7 +22,7 @@ records the mock asks for evidence instead of recommending a change.
 - **Reviewers and contributors:** run the demo and see where it abstains.
 
 Do not use it to diagnose a real outage, upload sensitive incident data, or
-approve real changes. There are no live log, metrics, ticket, identity, or
+approve real changes. There are no live log, metrics, ticket, or
 infrastructure integrations. Do not expose it to a public network.
 
 ## Problem And Demo
@@ -121,6 +121,24 @@ The complete architecture and product requirements remain in the supplied
 [documentation pack](project-documents/source/00_PROJECT_OVERVIEW.md).
 Future directories will be added when their phase is implemented; there are no
 placeholder providers or diagnostic tools.
+
+## Private workspace pilot
+
+For a single HTTPS instance, register a Hugging Face public OAuth client with
+PKCE and callback `https://your-host/auth/callback`. Set `WORKER_HF_CLIENT_ID`
+and `WORKER_WORKSPACE_ORIGIN` (the exact HTTPS origin without trailing slash).
+Keep the mock provider and disable access logs including proxy query logging.
+Both settings absent means unauthenticated local mode: never expose that mode.
+Open the app directly, not embedded. **My runs** lists your latest 25 traces
+and offers sign-out. Sessions expire after one hour or process restart.
+
+SQLite remains the default. For an experimental fresh PostgreSQL database,
+install `python -m pip install -e ".[workspaces]"` and supply
+`WORKER_POSTGRES_URL` as a server secret using `postgresql+psycopg://` with
+verified TLS. The optional driver is not bundled in the default Docker image.
+Startup adds an incident ownership table; legacy records stay local-only.
+Do not share a database between workers. No SQLite transfer or versioned
+migration runner is provided. Use synthetic data only.
 
 ## Local Setup
 
@@ -464,13 +482,13 @@ Additional scope decisions:
 
 ## Limitations And Next Phase
 
-There is no authentication, rate limiter, request-header deadline, real remediation,
+Local mode has no authentication. There is no rate limiter, request-header deadline, real remediation,
 or production deployment configuration yet. The approval API accepts a reviewer label
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
-Hugging Face sign-in, user-owned provider keys, a per-user secrets vault,
-PostgreSQL, and isolated customer data are not implemented. Do not enter real
+User-owned provider keys, a per-user secrets vault and production customer
+data handling are not implemented. Do not enter real
 credentials or sensitive incident data into this preview.
 
 If startup fails, verify the interpreter, run `pip check`, and check `.env` keys.

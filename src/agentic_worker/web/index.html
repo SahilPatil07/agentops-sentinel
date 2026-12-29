@@ -42,11 +42,18 @@
         <div class="breadcrumb"><span>WORKSPACE</span><span class="breadcrumb-slash">/</span><strong>INVESTIGATION</strong></div>
         <div class="topbar-right">
           <span class="environment-pill"><span class="status-dot"></span> LOCAL PREVIEW</span>
-          <span class="topbar-index">01 / 01</span>
+          <button id="account" hidden>My runs</button>
         </div>
       </header>
 
       <div class="page-content">
+        <dialog id="history">
+          <form method="dialog"><button>Close</button></form>
+          <h2 id="profile"></h2>
+          <p>Latest 25 investigations · select a run to inspect its trace</p>
+          <ol id="runs"></ol>
+          <button id="logout">Sign out</button>
+        </dialog>
         <div class="page-heading" id="investigation">
           <div>
             <p class="eyebrow"><span class="eyebrow-line"></span> INCIDENT INVESTIGATION WORKSPACE</p>

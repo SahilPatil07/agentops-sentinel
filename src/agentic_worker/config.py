@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["local", "test"] = "local"
+    hf_client_id: str | None = Field(default=None, min_length=1)
+    workspace_origin: str | None = Field(default=None, pattern=r"^https://[a-z0-9.-]+(:[0-9]+)?$")
+    postgres_url: SecretStr | None = None
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     provider: Literal["mock", "openai"] = "mock"
     openai_api_key: SecretStr | None = None
@@ -35,6 +38,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def provider_configuration(self) -> "Settings":
+        if bool(self.hf_client_id) != bool(self.workspace_origin):
+            raise ValueError("Set both HF client ID and workspace origin")
+        if self.postgres_url is not None and (
+            not self.hf_client_id
+            or not self.postgres_url.get_secret_value().startswith("postgresql+psycopg://")
+        ):
+            raise ValueError("PostgreSQL requires workspace login and postgresql+psycopg://")
+        if self.hf_client_id and self.provider != "mock":
+            raise ValueError("Shared workspaces require the mock provider")
         if self.provider == "openai" and (
             self.openai_api_key is None or not self.openai_api_key.get_secret_value().strip()
         ):

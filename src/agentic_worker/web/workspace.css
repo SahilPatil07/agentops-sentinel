@@ -208,3 +208,8 @@ h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; letter-spa
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0s !important; }
 }
+#history { width: min(95vw, 540px); border: none; border-radius: 12px; color: var(--ink); }
+#history::backdrop { background: #102e2980; }
+#history form { float: right; }
+#history button, #account { background: #205943; color: white; border: none; border-radius: 5px; padding: 8px; }
+#history li { padding: 8px; font-size: 14px; }
