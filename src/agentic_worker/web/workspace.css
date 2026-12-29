@@ -213,3 +213,5 @@ h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; letter-spa
 #history form { float: right; }
 #history button, #account { background: #205943; color: white; border: none; border-radius: 5px; padding: 8px; }
 #history li { padding: 8px; font-size: 14px; }
+#review { margin: 18px 0; border: 1px solid var(--line); font-size: 13px; min-width: 0; }
+#review select, #review input { width: 100%; padding: 10px; border: 1px solid #8cad99; background: white; color: var(--ink); }

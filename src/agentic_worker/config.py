@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test"] = "local"
     hf_client_id: str | None = Field(default=None, min_length=1)
+    enable_byok: bool = False
     workspace_origin: str | None = Field(default=None, pattern=r"^https://[a-z0-9.-]+(:[0-9]+)?$")
     postgres_url: SecretStr | None = None
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -38,6 +39,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def provider_configuration(self) -> "Settings":
+        if self.enable_byok and not self.hf_client_id:
+            raise ValueError("BYOK requires authenticated workspaces")
         if bool(self.hf_client_id) != bool(self.workspace_origin):
             raise ValueError("Set both HF client ID and workspace origin")
         if self.postgres_url is not None and (

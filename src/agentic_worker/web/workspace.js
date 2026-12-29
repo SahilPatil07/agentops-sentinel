@@ -37,6 +37,13 @@ const elements = {
 let selectedScenario = "known";
 let available = false;
 let running = false;
+const model = document.querySelector("#model");
+const credential = document.querySelector("#credential");
+model.onchange = () => {
+  credential.value = "";
+  document.querySelector("#paid").hidden = !model.value;
+};
+window.addEventListener("pagehide", () => { credential.value = ""; });
 
 function selectScenario(scenario) {
   if (running) return;
@@ -51,6 +58,7 @@ function selectScenario(scenario) {
 function setRunning(value) {
   running = value;
   elements.runButton.disabled = value || !available;
+  model.disabled = credential.disabled = value;
   elements.known.disabled = value;
   elements.missing.disabled = value;
   elements.runButtonLabel.textContent = value ? "Investigating…" : "Run investigation";
@@ -76,6 +84,7 @@ async function request(path, options = {}) {
 function post(path, body) {
   return request(path, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -163,7 +172,9 @@ function renderReport(report) {
 
 function renderTrace(trace, run) {
   elements.activityEmpty.hidden = true;
-  elements.activityBadge.textContent = `${run.tool_calls} TOOL CALLS`;
+  const usage = trace.find(event => event.usage)?.usage;
+  elements.activityBadge.textContent = `${run.tool_calls} TOOL CALLS · ${run.model_name}` +
+    (usage ? ` · ${usage.total_tokens} TOKENS` : "");
   elements.runReference.textContent = `RUN ${run.run_id}`;
   const important = trace.filter((event) =>
     ["retrieval_completed", "tool_completed", "tool_failed", "provider_completed", "provider_failed", "run_completed", "run_failed"].includes(event.event)
@@ -192,6 +203,12 @@ function renderTrace(trace, run) {
 
 async function runInvestigation() {
   if (!available || running) return;
+  const key = credential.value;
+  credential.value = "";
+  if (model.value && !key.trim()) {
+    elements.feedback.textContent = "Enter a key for this review.";
+    return;
+  }
   setRunning(true);
   elements.feedback.textContent = "";
   elements.reportEmpty.hidden = false;
@@ -204,7 +221,10 @@ async function runInvestigation() {
   try {
     const created = await post("/api/v1/incidents", incident);
     const options = selectedScenario === "known" ? { demo_scenario: "extraction-host-change" } : {};
-    const run = await post(`/api/v1/incidents/${encodeURIComponent(created.incident_id)}/runs`, options);
+    const path = `/api/v1/incidents/${encodeURIComponent(created.incident_id)}`;
+    const run = model.value
+      ? await post(`${path}/review`, {model: model.value, key, run: options})
+      : await post(`${path}/runs`, options);
     const base = `/api/v1/runs/${encodeURIComponent(run.run_id)}`;
     const trace = await request(`${base}/trace?limit=100`);
     renderTrace(trace, run);
@@ -236,6 +256,7 @@ async function checkAvailability() {
     }
     if (health.status !== "ready") throw new Error("The local application is not ready.");
     if (preview.authenticated) {
+      document.querySelector("#review").hidden = !preview.byok;
       const account = document.querySelector("#account");
       const profile = await request("/auth/me");
       document.querySelector("#profile").textContent = `@${profile.username}`;

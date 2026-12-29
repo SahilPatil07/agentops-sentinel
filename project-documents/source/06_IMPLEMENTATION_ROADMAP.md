@@ -110,6 +110,12 @@ Startup applies versioned schema upgrades and completed sessions persist in
 the database. Verify live OAuth and PostgreSQL, externalize pending login flows
 and coordinate run recovery before scaling. Saved keys require a vault decision.
 
+## Phase 11 --- Request-only model review
+
+Authenticated HTTPS workspaces can opt into one external review per run using
+a user-supplied key. The model can veto but cannot originate a finding.
+Confirm live provider compatibility before inviting users.
+
 ## Suggested weekly plan
 
 Week 1: foundation + deterministic workflow\

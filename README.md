@@ -152,6 +152,23 @@ recovers unfinished runs. For a live check, open the private HTTPS origin,
 sign in, run both scenarios and verify **My runs** lists the newest first.
 Sign out and confirm a second account cannot see the first account's runs.
 
+### Optional model review (private pilot)
+
+Set `WORKER_ENABLE_BYOK=true` only with authenticated HTTPS workspaces and
+request-body logging disabled throughout the stack. Keep `WORKER_PROVIDER=mock`.
+Choose OpenAI GPT-4.1 mini or Hugging Face Qwen3 32B in **Evidence review**.
+Supply a dedicated, spending-limited key for each run. The server receives it
+in memory and sends it to the selected provider; never put keys in URLs.
+This is not end-to-end encryption. Only use a server you trust.
+
+`POST /api/v1/incidents/{incident_id}/review` takes `model`, `key`, and `run`
+(the usual run options). One external call sends the synthetic rules report,
+including citations, even for insufficient evidence. A model may withhold a
+finding but cannot add diagnoses or actions. Provider or schema failures stop
+the run without fallback. Usage appears when returned. Routing, structured
+output support and charges depend on the provider; tests use simulated replies.
+No saved keys, private uploads or public deployment are supported.
+
 ## Local Setup
 
 Optional GNU Make shortcuts: `make up`, `make demo` (requires PowerShell 7),
@@ -194,7 +211,7 @@ outage** to explicitly use the fictional diagnostic snapshot, or **Missing
 evidence** to see the abstention path. Expand a source to inspect its diagnostic
 summary or runbook excerpt. The workspace uses the existing API and deterministic
 mock; it disables its run button when an external provider is configured.
-It does not accept or store user API keys or customer incident data.
+The default local workspace accepts neither keys nor customer incident data.
 
 The default settings work without a `.env` file. Optional values are documented in
 [.env.example](.env.example). Do not put secrets in that example or commit a real
@@ -499,7 +516,7 @@ or production deployment configuration yet. The approval API accepts a reviewer 
 but does not verify identity. Bind to localhost only. Public deployment requires authentication,
 TLS, server/proxy timeouts, rate limits, and additional review. Schema definitions
 are not evidence that workflow safety or citation validity has been implemented.
-User-owned provider keys, a per-user secrets vault and production customer
+Saved provider keys, a per-user secrets vault and production customer
 data handling are not implemented. Do not enter real
 credentials or sensitive incident data into this preview.
 

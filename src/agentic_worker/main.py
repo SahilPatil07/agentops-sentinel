@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/api/v1/preview")
     async def preview_status() -> dict[str, bool]:
         if configuration.workspace_origin:
-            return {"available": True, "authenticated": True}
+            return {"available": True, "authenticated": True, "byok": configuration.enable_byok}
         return {"available": configuration.provider == "mock"}
 
     def error_response(

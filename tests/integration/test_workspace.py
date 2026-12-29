@@ -20,11 +20,13 @@ def test_workspace_isolation(monkeypatch: pytest.MonkeyPatch, backend: str) -> N
     settings = Settings(
         _env_file=None,
         hf_client_id="test",
+        enable_byok=True,
         workspace_origin=origin,
         postgres_url=SecretStr(os.environ["CI_POSTGRES"]) if backend == "postgres" else None,
     )
     subject = "alice"
     challenge = ""
+    calls: list[str] = []
 
     async def send(
         self: httpx.AsyncClient, request: httpx.Request, **kwargs: object
@@ -35,6 +37,18 @@ def test_workspace_isolation(monkeypatch: pytest.MonkeyPatch, backend: str) -> N
             assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == challenge
             assert form["redirect_uri"] == [origin + "/auth/callback"]
             return httpx.Response(200, json={"access_token": "fake"}, request=request)
+        if request.url.path.endswith("/chat/completions"):
+            calls.append(request.url.host)
+            assert b"testcredential" not in request.content
+            assert request.headers["authorization"].endswith("testcredential")
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": '{"decision":"insufficient"}'}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15},
+                },
+                request=request,
+            )
         assert request.url.path == "/oauth/userinfo"
         return httpx.Response(
             200, json={"sub": subject, "preferred_username": subject}, request=request
@@ -68,10 +82,37 @@ def test_workspace_isolation(monkeypatch: pytest.MonkeyPatch, backend: str) -> N
         run = client.post(path + "/runs", json={}).json()
         second = client.post(path + "/runs", json={}).json()
         assert client.get("/api/v1/history").json() == [second, run]
+        fixture = client.post(
+            "/api/v1/incidents",
+            json={
+                **data,
+                "service": "document-ingestion",
+                "title": "Document ingestion returns 502",
+                "description": "Upload completes but extraction fails with connection errors.",
+            },
+        ).json()
+        review = f"/api/v1/incidents/{fixture['incident_id']}/review"
+        for model, prefix in (("gpt-4.1-mini", "sk-"), ("Qwen/Qwen3-32B", "hf_")):
+            body = {
+                "key": prefix + "testcredential",
+                "model": model,
+                "run": {"demo_scenario": "extraction-host-change"},
+            }
+            response = client.post(review, json=body)
+            assert response.status_code == 200
+            result = response.json()
+            assert result["status"] == "needs_input"
+            trace = client.get(f"/api/v1/runs/{result['run_id']}/trace")
+            assert "testcredential" not in trace.text + response.text
+            assert any(e["usage"] and e["usage"]["total_tokens"] == 15 for e in trace.json())
+        assert client.post(review, json={**body, "model": "invalid"}).status_code == 422
+        assert calls == ["api.openai.com", "router.huggingface.co"]
         assert client.post("/auth/logout").status_code == 204
         assert client.get(path).status_code == 401
         subject = "bob"
         login()
+        assert client.post(review, json=body).status_code == 404
+        assert len(calls) == 2
         assert client.get("/api/v1/history").json() == []
         assert client.get(path).status_code == 404
         assert client.post(path + "/runs", json={}).status_code == 404
@@ -80,4 +121,4 @@ def test_workspace_isolation(monkeypatch: pytest.MonkeyPatch, backend: str) -> N
         assert client.post("/auth/logout").status_code == 204
         subject = "alice"
         login()
-        assert client.get("/api/v1/history").json() == [second, run]
+        assert client.get("/api/v1/history").json()[-2:] == [second, run]

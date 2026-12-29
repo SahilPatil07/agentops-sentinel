@@ -65,7 +65,7 @@
 
         <div class="notice" role="note">
           <span class="notice-icon" aria-hidden="true">i</span>
-          <p><strong>Synthetic data only.</strong> This local preview uses fictional incidents and a deterministic mock. Do not enter real incident data or API keys.</p>
+          <p><strong>Synthetic data only.</strong> Fictional incidents with deterministic diagnostics. Never submit customer data.</p>
           <span class="notice-tag">PREVIEW</span>
         </div>
 
@@ -99,6 +99,18 @@
               <div class="incident-tags"><span>document-ingestion</span><span><i></i> high severity</span><span>demo environment</span></div>
             </div>
 
+            <fieldset id="review" hidden>
+              <legend>Evidence review</legend>
+              <select id="model" aria-label="Review model" autocomplete="off">
+                <option value="">Offline rules · no charge</option>
+                <option value="gpt-4.1-mini">OpenAI · GPT-4.1 mini</option>
+                <option value="Qwen/Qwen3-32B">Hugging Face · Qwen3 32B</option>
+              </select>
+              <div id="paid" hidden>
+                <p>One paid review sends the synthetic report to your provider. Your key passes through this server for this request only.</p>
+                <input type="password" id="credential" aria-label="Provider API key" autocomplete="off" placeholder="Provider API key" maxlength="512">
+              </div>
+            </fieldset>
             <button type="button" class="run-button" id="run-button" disabled>
               <span id="run-button-label">Checking workspace…</span><span aria-hidden="true">↗</span>
             </button>
@@ -157,7 +169,7 @@
 
         <footer class="page-footer">
           <p><span class="footer-mark" aria-hidden="true">✳</span> BUILT FOR EVIDENCE, NOT AUTOPILOT</p>
-          <p>Local prototype <span>·</span> Model keys &amp; real data not supported yet</p>
+          <p>Private prototype <span>·</span> Fictional incidents only</p>
         </footer>
       </div>
     </main>

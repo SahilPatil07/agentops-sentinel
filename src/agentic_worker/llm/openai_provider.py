@@ -36,6 +36,15 @@ class OpenAIResponse(BaseModel):
     choices: list[OpenAIChoice] = Field(min_length=1, max_length=4)
     usage: OpenAIUsage | None = None
 
+    def token_usage(self) -> ModelUsage | None:
+        if self.usage is None:
+            return None
+        return ModelUsage(
+            input_tokens=self.usage.prompt_tokens,
+            output_tokens=self.usage.completion_tokens,
+            total_tokens=self.usage.total_tokens,
+        )
+
 
 class OpenAIProvider:
     provider_name = "openai"
@@ -119,13 +128,4 @@ class OpenAIProvider:
 
         envelope = OpenAIResponse.model_validate(response.json())
         report = IncidentReport.model_validate_json(envelope.choices[0].message.content)
-        usage = (
-            ModelUsage(
-                input_tokens=envelope.usage.prompt_tokens,
-                output_tokens=envelope.usage.completion_tokens,
-                total_tokens=envelope.usage.total_tokens,
-            )
-            if envelope.usage is not None
-            else None
-        )
-        return ProviderResult(content=report.model_dump_json(), usage=usage)
+        return ProviderResult(content=report.model_dump_json(), usage=envelope.token_usage())
